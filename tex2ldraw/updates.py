@@ -1,4 +1,4 @@
-"""Is there a newer tex2ldraw? Asks GitHub for the latest release of the public downloads repo.
+"""Is there a newer tex2ldraw? Asks GitHub for its latest release.
 
 Only the release's version, notes and download links are read; nothing is sent but the
 request itself (with a plain "tex2ldraw" User-Agent).
@@ -29,10 +29,12 @@ import time
 
 from . import __version__
 
-REPO = "fhareide/tex2ldraw-releases"
+REPO = "fhareide/tex2ldraw-releases"  # GitHub forwards this once the repo is renamed
 API = f"https://api.github.com/repos/{REPO}/releases/latest"
 PAGE = f"https://github.com/{REPO}/releases/latest"
-DOWNLOADS = f"https://github.com/{REPO}/releases/download/"  # the only place a new version is taken from
+# the only places a new version is taken from: the repo under its name now, and under the one it is to get
+OURS = re.compile(r"https://github\.com/fhareide/tex2ldraw(-releases)?/")
+DOWNLOADS = re.compile(OURS.pattern + r"releases/download/")
 TTL = 3600.0  # seconds an answer is kept before GitHub is asked again
 OLD, NEW = ".old", ".new"  # next to the app: the version moved aside, and the new one before the swap
 STAGE = ".tex2ldraw-update"  # macOS: the hidden folder next to the app for the new bundle and the old ones
@@ -270,7 +272,7 @@ def install(info: dict, report=None, cancelled=None, opener=None, run=subprocess
     plat = where.get("plat") or sys.platform
     path = target(**where)
     url, size, sha = str(info.get("download") or ""), info.get("size"), str(info.get("sha256") or "")
-    if not url.startswith(DOWNLOADS):
+    if not DOWNLOADS.match(url):
         raise Refused("The release has no download for this system.")
     if not size or not sha:
         raise Refused("GitHub gives no checksum for this download, so it cannot be checked here.")

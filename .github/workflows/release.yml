@@ -1,0 +1,177 @@
+# Builds the apps and releases them:
+#   gh workflow run release                    builds main, releases nothing
+#   gh workflow run release -f publish=true    builds main and releases it
+#
+# Windows .exe, macOS .dmg (Apple silicon), Linux binary. The version is pyproject.toml's, the note its
+# CHANGELOG.md section; a version released already, or without a section, stops before the builds. The files
+# go to a draft release first: v<version>, which the last job publishes, or tex2ldraw-build-<n>. A failed run
+# leaves its draft, and running it again reuses it.
+#
+# The closed-source lego-bridge and LEGO's data come from a draft release (packaging/get_lego_bridge.py),
+# which only those with write access see. The logs are public, so what the build prints goes to a file; when a
+# step fails, that file is put with the draft.
+name: release
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Release it, for everybody to download"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      tag: ${{ steps.v.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISH: ${{ inputs.publish }}
+          SIGNED: ${{ secrets.MACOS_SIGN_P12 != '' && secrets.MACOS_SIGN_PASSWORD != '' }}
+        run: |
+          version=$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          tag="tex2ldraw-build-${{ github.run_number }}"
+          if [ "$PUBLISH" = true ]; then
+            tag="v$version"
+            if [ "$GITHUB_REF" != refs/heads/main ]; then
+              echo "::error::Only main is released"; exit 1
+            fi
+            if [ "$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null)" = false ]; then
+              echo "::error::$tag is released already: bump the version first"; exit 1
+            fi
+            if [ -z "$(sh .github/release-notes.sh "$version")" ]; then
+              echo "::error::CHANGELOG.md has no '## $version' section: write the release note first"; exit 1
+            fi
+            if [ "$SIGNED" != true ]; then
+              echo "::error::The MACOS_SIGN_P12 and MACOS_SIGN_PASSWORD secrets are missing here: without tex2ldraw's own signature macOS would ask for the Keychain password after the update"; exit 1
+            fi
+          fi
+          gh release view "$tag" > /dev/null 2>&1 || gh release create "$tag" --draft --target "$GITHUB_SHA" --title "tex2ldraw $version" --notes "Building" > /dev/null
+          { echo "version=$version"; echo "tag=$tag"; } >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: draft
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-latest, platform: windows.exe}
+          - {os: macos-latest, platform: macos.dmg}
+          - {os: ubuntu-22.04, platform: linux-x86_64.tar.gz}  # older glibc, so the binary runs on more distributions
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      TAG: ${{ needs.draft.outputs.tag }}
+      ASSET: tex2ldraw-${{ needs.draft.outputs.version }}-${{ matrix.platform }}
+      LOG: log-${{ matrix.platform }}.txt
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: python -m pip install ".[build]" >> "$LOG" 2>&1
+      - name: Get lego-bridge
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python packaging/get_lego_bridge.py >> "$LOG" 2>&1
+      - name: Build
+        run: pyinstaller --noconfirm --workpath packaging/build/app --distpath dist packaging/tex2ldraw.spec >> "$LOG" 2>&1
+      - name: Sign
+        if: runner.os == 'macOS'
+        env:  # tex2ldraw's own signing certificate (packaging/sign_macos.sh)
+          MACOS_SIGN_P12: ${{ secrets.MACOS_SIGN_P12 }}
+          MACOS_SIGN_PASSWORD: ${{ secrets.MACOS_SIGN_PASSWORD }}
+        run: bash packaging/sign_macos.sh dist/tex2ldraw.app >> "$LOG" 2>&1
+      - name: The app starts and can read LEGO's files
+        shell: python
+        run: |
+          import os, subprocess, sys, time
+          app = {"win32": "dist/tex2ldraw.exe", "darwin": "dist/tex2ldraw.app/Contents/MacOS/tex2ldraw"}.get(sys.platform, "dist/tex2ldraw")
+          app = os.path.abspath(app)
+          for n in ("first", "second"):
+              t = time.time()
+              r = subprocess.run([app, "cli", "lego-check"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)
+              print(f"{n} start: {time.time() - t:.1f} s")
+              with open(os.environ["LOG"], "ab") as f:
+                  f.write(r.stdout)
+              if r.returncode or b'"program"' not in r.stdout:
+                  sys.exit("lego-check failed: see the log in the draft")
+      - name: Pack
+        run: |
+          mkdir -p out
+          case "${{ runner.os }}" in
+            Windows) cp dist/tex2ldraw.exe "out/$ASSET" ;;
+            macOS)
+              mkdir dmg && cp -R dist/tex2ldraw.app dmg/ && ln -s /Applications dmg/Applications
+              hdiutil create -volname tex2ldraw -srcfolder dmg -format UDZO "out/$ASSET"
+              # the signature must still hold in what people download
+              mkdir mnt && hdiutil attach -quiet -nobrowse -readonly -mountpoint mnt "out/$ASSET"
+              codesign --verify --deep --strict --verbose=2 mnt/tex2ldraw.app
+              hdiutil detach -quiet mnt ;;
+            Linux) tar -C dist -czf "out/$ASSET" tex2ldraw ;;
+          esac
+      - name: Store
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" "out/$ASSET" --clobber
+      - name: Store the log of a failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: if [ -f "$LOG" ]; then gh release upload "$TAG" "$LOG" --clobber; fi
+
+  publish:
+    needs: [draft, build]
+    if: inputs.publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.draft.outputs.version }}
+      TAG: ${{ needs.draft.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            CHANGELOG.md
+            .github/release-notes.sh
+          sparse-checkout-cone-mode: false
+      - name: Only the three apps
+        run: |
+          # logs of an earlier attempt that failed
+          for f in $(gh release view "$TAG" --json assets --jq '.assets[].name | select(startswith("log-"))'); do gh release delete-asset "$TAG" "$f" --yes; done
+          expected=$(printf '%s\n' "tex2ldraw-$VERSION-linux-x86_64.tar.gz" "tex2ldraw-$VERSION-macos.dmg" "tex2ldraw-$VERSION-windows.exe")
+          actual=$(gh release view "$TAG" --json assets --jq '.assets[].name' | LC_ALL=C sort)
+          if [ "$actual" != "$expected" ]; then
+            echo "::error::The draft should hold only the three apps, but holds: $actual"; exit 1
+          fi
+      - name: Publish
+        run: |
+          { sh .github/release-notes.sh "$VERSION"; echo; echo "---"; echo
+            echo "Downloads: **Windows** \`tex2ldraw-$VERSION-windows.exe\`, **macOS** (Apple silicon) \`tex2ldraw-$VERSION-macos.dmg\`, **Linux** \`tex2ldraw-$VERSION-linux-x86_64.tar.gz\`. First start (SmartScreen / Gatekeeper, LDraw library): see the README."
+          } > notes.md
+          gh release edit "$TAG" --target "$GITHUB_SHA" --title "tex2ldraw $VERSION" --notes-file notes.md --draft=false --latest

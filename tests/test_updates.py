@@ -37,7 +37,7 @@ import pytest
 
 from tex2ldraw import progress
 
-URL = updates.DOWNLOADS + "v9.0.0/tex2ldraw-9.0.0-"
+URL = f"https://github.com/{updates.REPO}/releases/download/v9.0.0/tex2ldraw-9.0.0-"
 
 
 class FakeDownload(io.BytesIO):
@@ -277,3 +277,14 @@ def test_relaunch_starts_the_new_one_as_its_own_program(tmp_path, monkeypatch):
     assert started.pop()[0] == ["open", "-n", "/Applications/tex2ldraw.app", "--args", "--review"]
     updates.relaunch("/Applications/tex2ldraw.app", [], plat="darwin", popen=popen)
     assert started.pop()[0] == ["open", "-n", "/Applications/tex2ldraw.app"]
+
+
+def test_a_new_version_is_taken_from_the_repo_under_either_name_only():
+    f = "releases/download/v9.0.0/tex2ldraw-9.0.0-macos.dmg"
+    for repo in ("tex2ldraw-releases", "tex2ldraw"):  # its name now, and the one it is to get
+        assert updates.DOWNLOADS.match(f"https://github.com/fhareide/{repo}/{f}")
+        assert updates.OURS.match(f"https://github.com/fhareide/{repo}/releases/tag/v9.0.0")
+    for url in (f"https://github.com/fhareide/tex2ldraw-other/{f}", f"https://github.com/other/tex2ldraw/{f}",
+                f"http://github.com/fhareide/tex2ldraw/{f}", f"https://github.com.example.org/fhareide/tex2ldraw/{f}",
+                f"https://example.org/?https://github.com/fhareide/tex2ldraw/{f}"):
+        assert not updates.OURS.match(url) and not updates.DOWNLOADS.match(url)

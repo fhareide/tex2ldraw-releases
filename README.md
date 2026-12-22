@@ -4,7 +4,7 @@ Converts decoration textures (PNG, transparent background) into LDraw
 pattern geometry: coloured triangles/quads on the part surface, snapped to
 LDraw colour codes, with shared edges so the mesh has no cracks.
 
-**Just want to use it?** [Download the app](https://github.com/fhareide/tex2ldraw/releases/latest)
+**Just want to use it?** [Download the app](../../releases/latest)
 for Windows, macOS or Linux.
 
 The released apps have two things that are not in this repo: `lego-bridge`, a closed-source program that
@@ -109,10 +109,7 @@ Colours come from `%USERPROFILE%\Documents\LDraw\LDConfig.ldr` (override with
 
 ## Standalone app (no Python needed)
 
-Download them from this repo's
-[Releases](https://github.com/fhareide/tex2ldraw/releases/latest). The same files are in
-[tex2ldraw-releases](https://github.com/fhareide/tex2ldraw-releases/releases), which builds them and is
-where installed apps look for updates (its front page is `packaging/releases-README.md`):
+Download them from [Releases](../../releases/latest):
 
 - **Windows**: `tex2ldraw-<version>-windows.exe`. Double-click it. SmartScreen may warn
   about an unknown publisher: More info → Run anyway.
@@ -135,8 +132,8 @@ The editor opens in its own app window (pywebview: WebView2 on Windows,
 WebKit on macOS); closing it quits. On Linux, or wherever no webview is
 available, a small window (Open in browser / Quit) appears and the editor opens
 in the browser instead. LEGO's meshes of the supported parts (`samples/`) and three.js are
-built in, so it works offline. The LDraw library is not included: the first
-start asks for it in Settings. Output goes to `Documents/tex2ldraw` unless you
+built in, so it works offline. The LDraw library is not included: download it from
+[ldraw.org](https://library.ldraw.org/updates?latest); the first start asks for it in Settings. Output goes to `Documents/tex2ldraw` unless you
 change it.
 
 The version is shown at the right of the top bar. Errors go to `logs/` next to the

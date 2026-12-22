@@ -6,9 +6,9 @@
 - LEGO's own data, where git ignores it: samples/ (meshes and textures) and the lists of the sets and
   parts the Builder app has (tex2ldraw/data/builder_*).
 
-tex2ldraw.spec puts both in the app. lego_bridge.json names the build: a draft release in the public downloads repo, made by its lego-bridge
-workflow, and each file's SHA-256. gh downloads it, and a draft is only shown to those who can write to
-that repo (GH_TOKEN). To take a newer build, change the tag and the sums (shasum -a 256).
+tex2ldraw.spec puts both in the app. lego_bridge.json names the build: a draft release in this repo, made by
+the lego-bridge workflow, and each file's SHA-256. gh downloads it, and a draft is only shown to those who
+can write to the repo (GH_TOKEN). Never publish that draft. To take a newer build, change the tag and the sums (shasum -a 256).
 """
 import hashlib
 import json

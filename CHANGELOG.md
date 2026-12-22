@@ -1,8 +1,7 @@
 # Changes
 
 Each release's section is its release note: the release workflow puts the section
-for the version in `pyproject.toml` on the Releases page of this repo and of the
-public downloads repo, and stops when there is none. Write it for the people
+for the version in `pyproject.toml` on the Releases page, and stops when there is none. Write it for the people
 downloading the app.
 
 ## 0.34.0

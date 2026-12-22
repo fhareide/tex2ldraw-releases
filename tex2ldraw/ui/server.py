@@ -888,8 +888,9 @@ class App:
     def api_update_open(body):
         """Open the new version's download or release page in the system's browser (GitHub only)."""
         import webbrowser
+        from .. import updates
         url = str(body.get("url") or "")
-        if not re.match(r"https://github\.com/fhareide/tex2ldraw-releases/", url):
+        if not updates.OURS.match(url):
             raise ValueError("Only tex2ldraw's release pages open from here")
         webbrowser.open(url)
         return {"ok": True}
