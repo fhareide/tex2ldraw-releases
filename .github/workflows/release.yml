@@ -139,7 +139,11 @@ jobs:
             Windows) cp dist/tex2ldraw.exe "out/$ASSET" ;;
             macOS)
               mkdir dmg && cp -R dist/tex2ldraw.app dmg/ && ln -s /Applications dmg/Applications
-              hdiutil create -volname tex2ldraw -srcfolder dmg -format UDZO "out/$ASSET" ;;
+              hdiutil create -volname tex2ldraw -srcfolder dmg -format UDZO "out/$ASSET"
+              # the signature must still hold in what people download
+              mkdir mnt && hdiutil attach -quiet -nobrowse -readonly -mountpoint mnt "out/$ASSET"
+              codesign --verify --deep --strict --verbose=2 mnt/tex2ldraw.app
+              hdiutil detach -quiet mnt ;;
             Linux) tar -C dist -czf "out/$ASSET" tex2ldraw ;;
           esac
       - name: Store
