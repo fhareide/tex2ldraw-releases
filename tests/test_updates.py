@@ -281,7 +281,7 @@ def test_relaunch_starts_the_new_one_as_its_own_program(tmp_path, monkeypatch):
 
 def test_a_new_version_is_taken_from_the_repo_under_either_name_only():
     f = "releases/download/v9.0.0/tex2ldraw-9.0.0-macos.dmg"
-    for repo in ("tex2ldraw-releases", "tex2ldraw"):  # its name now, and the one it is to get
+    for repo in ("tex2ldraw", "tex2ldraw-releases"):  # its name now, and the one before
         assert updates.DOWNLOADS.match(f"https://github.com/fhareide/{repo}/{f}")
         assert updates.OURS.match(f"https://github.com/fhareide/{repo}/releases/tag/v9.0.0")
     for url in (f"https://github.com/fhareide/tex2ldraw-other/{f}", f"https://github.com/other/tex2ldraw/{f}",

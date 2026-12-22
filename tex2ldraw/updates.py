@@ -29,10 +29,10 @@ import time
 
 from . import __version__
 
-REPO = "fhareide/tex2ldraw-releases"  # GitHub forwards this once the repo is renamed
+REPO = "fhareide/tex2ldraw"  # up to 0.34.0 the app asks tex2ldraw-releases, its name before
 API = f"https://api.github.com/repos/{REPO}/releases/latest"
 PAGE = f"https://github.com/{REPO}/releases/latest"
-# the only places a new version is taken from: the repo under its name now, and under the one it is to get
+# the only places a new version is taken from: the repo under its name now, and the one before
 OURS = re.compile(r"https://github\.com/fhareide/tex2ldraw(-releases)?/")
 DOWNLOADS = re.compile(OURS.pattern + r"releases/download/")
 TTL = 3600.0  # seconds an answer is kept before GitHub is asked again

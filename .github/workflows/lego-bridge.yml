@@ -1,5 +1,5 @@
 # Builds and tests lego-bridge, a program tex2ldraw uses, from its private repo:
-#   gh workflow run lego-bridge -R fhareide/tex2ldraw-releases
+#   gh workflow run lego-bridge
 #
 # The source is checked out with LEGO_BRIDGE_TOKEN (a fine-grained token with read-only Contents
 # access to that one repo) and is never committed here. This repo's logs are public, so what the
