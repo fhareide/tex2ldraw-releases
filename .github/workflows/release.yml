@@ -1,14 +1,16 @@
-# Builds the tex2ldraw apps from the private source repo and releases them here:
+# Builds the tex2ldraw apps from the source repo and releases them here, where installed apps look for
+# updates, and in the source repo:
 #   gh workflow run release -R fhareide/tex2ldraw-releases                    builds main, releases nothing
 #   gh workflow run release -R fhareide/tex2ldraw-releases -f publish=true    builds main and releases it
 #
 # Windows .exe, macOS .dmg (Apple silicon), Linux binary. The version is the source's pyproject.toml, the
 # note its CHANGELOG.md section; a version released already, or without a section, stops before the builds.
 # The files go to a draft release first: v<version>, which the last job publishes, or tex2ldraw-build-<n>.
-# A failed run leaves its draft, and running it again reuses it.
+# A failed run leaves its draft, and running it again reuses it. The same goes for the source repo's draft,
+# made with SOURCE_RELEASE_TOKEN (a fine-grained token with read and write Contents access to tex2ldraw only).
 #
 # The source is checked out with LEGO_BRIDGE_TOKEN (a fine-grained token with read-only Contents access to
-# tex2ldraw and lego-bridge) and is never committed here. This repo's logs are public, so what the build
+# tex2ldraw and lego-bridge) and is not committed here. This repo's logs are public, so what the build
 # prints goes to a file; when a step fails, that file is put with the draft, which only the owner sees.
 name: release
 on:
@@ -51,6 +53,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PUBLISH: ${{ inputs.publish }}
           SIGNED: ${{ secrets.MACOS_SIGN_P12 != '' && secrets.MACOS_SIGN_PASSWORD != '' }}
+          SOURCE_TOKEN: ${{ secrets.SOURCE_RELEASE_TOKEN }}
         run: |
           version=$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
           tag="tex2ldraw-build-${{ github.run_number }}"
@@ -69,6 +72,17 @@ jobs:
             extra=$(gh api "repos/$GH_REPO/git/trees/main?recursive=1" --jq '.tree[].path' | grep -vxE '(README\.md|\.github(/workflows(/(lego-bridge|release)\.yml)?)?)' || true)
             if [ -n "$extra" ]; then
               echo "::error::main holds more than the README and the workflows, so the Source code archives would too: $extra"; exit 1
+            fi
+            if [ -z "$SOURCE_TOKEN" ]; then
+              echo "::error::The SOURCE_RELEASE_TOKEN secret is missing here: it is needed to release in $SOURCE_REPO too"; exit 1
+            fi
+            # the source repo's draft is made now, so a token that has expired stops the release before the builds
+            there=$(GH_TOKEN="$SOURCE_TOKEN" gh release view "$tag" -R "$SOURCE_REPO" --json isDraft --jq .isDraft 2>/dev/null || true)
+            if [ "$there" = false ]; then
+              echo "::error::$tag is released already in $SOURCE_REPO: bump the version first"; exit 1
+            fi
+            if [ -z "$there" ] && ! GH_TOKEN="$SOURCE_TOKEN" gh release create "$tag" -R "$SOURCE_REPO" --draft --target "$(git rev-parse HEAD)" --title "tex2ldraw $version" --notes "Building" > /dev/null; then
+              echo "::error::Can't make a release in $SOURCE_REPO: has SOURCE_RELEASE_TOKEN expired?"; exit 1
             fi
           fi
           gh release view "$tag" > /dev/null 2>&1 || gh release create "$tag" --draft --target main --title "tex2ldraw $version" --notes "Building" > /dev/null
@@ -186,9 +200,27 @@ jobs:
           if [ "$actual" != "$expected" ]; then
             echo "::error::The draft should hold only the three apps, but holds: $actual"; exit 1
           fi
+      - name: Copy the apps to the source repo's draft
+        env:
+          SOURCE_TOKEN: ${{ secrets.SOURCE_RELEASE_TOKEN }}
+        run: |
+          if [ "$(GH_TOKEN="$SOURCE_TOKEN" gh release view "$TAG" -R "$SOURCE_REPO" --json isDraft --jq .isDraft)" = true ]; then
+            gh release download "$TAG" --dir apps --clobber
+            GH_TOKEN="$SOURCE_TOKEN" gh release upload "$TAG" apps/* -R "$SOURCE_REPO" --clobber
+          fi
+          files='.assets | sort_by(.name)[] | "\(.name) \(.size) \(.digest)"'
+          here=$(gh release view "$TAG" --json assets --jq "$files")
+          there=$(GH_TOKEN="$SOURCE_TOKEN" gh release view "$TAG" -R "$SOURCE_REPO" --json assets --jq "$files")
+          if [ "$here" != "$there" ]; then
+            echo "::error::The two releases don't hold the same files: $here / $there"; exit 1
+          fi
       - name: Publish
+        env:
+          SOURCE_TOKEN: ${{ secrets.SOURCE_RELEASE_TOKEN }}
+          SHA: ${{ needs.draft.outputs.sha }}
         run: |
           { sh .github/release-notes.sh "$VERSION"; echo; echo "---"; echo
             echo "Downloads: **Windows** \`tex2ldraw-$VERSION-windows.exe\`, **macOS** (Apple silicon) \`tex2ldraw-$VERSION-macos.dmg\`, **Linux** \`tex2ldraw-$VERSION-linux-x86_64.tar.gz\`. First start (SmartScreen / Gatekeeper, LDraw library): see the README on the repo's front page."
           } > notes.md
           gh release edit "$TAG" --title "tex2ldraw $VERSION" --notes-file notes.md --draft=false --latest
+          GH_TOKEN="$SOURCE_TOKEN" gh release edit "$TAG" -R "$SOURCE_REPO" --target "$SHA" --title "tex2ldraw $VERSION" --notes-file notes.md --draft=false --latest
