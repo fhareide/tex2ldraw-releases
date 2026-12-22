@@ -4,8 +4,8 @@ Converts decoration textures (PNG, transparent background) into LDraw
 pattern geometry: coloured triangles/quads on the part surface, snapped to
 LDraw colour codes, with shared edges so the mesh has no cracks.
 
-**Just want to use it?** [Download the app](https://github.com/fhareide/tex2ldraw-releases/releases/latest)
-for Windows, macOS or Linux. This repo is its source code.
+**Just want to use it?** [Download the app](https://github.com/fhareide/tex2ldraw/releases/latest)
+for Windows, macOS or Linux.
 
 The released apps have two things that are not in this repo: `lego-bridge`, a closed-source program that
 fetches from LEGO's Builder app, and a small set of LEGO's own meshes. From source, everything else works:
@@ -109,9 +109,10 @@ Colours come from `%USERPROFILE%\Documents\LDraw\LDConfig.ldr` (override with
 
 ## Standalone app (no Python needed)
 
-Download them from
-[tex2ldraw-releases](https://github.com/fhareide/tex2ldraw-releases/releases/latest),
-which holds only the apps (its front page is `packaging/releases-README.md`):
+Download them from this repo's
+[Releases](https://github.com/fhareide/tex2ldraw/releases/latest). The same files are in
+[tex2ldraw-releases](https://github.com/fhareide/tex2ldraw-releases/releases), which builds them and is
+where installed apps look for updates (its front page is `packaging/releases-README.md`):
 
 - **Windows**: `tex2ldraw-<version>-windows.exe`. Double-click it. SmartScreen may warn
   about an unknown publisher: More info → Run anyway.
