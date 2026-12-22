@@ -29,6 +29,6 @@ def test_without_the_bridge_questions_say_so(no_bridge, tmp_path, monkeypatch):
 
 def test_the_app_starts_without_the_bridge(tmp_path):
     code = ("import tex2ldraw.ui.server, tex2ldraw.cli, tex2ldraw.batch, tex2ldraw.review, tex2ldraw.cli_tool\n"
-            "from tex2ldraw import lego; assert not lego.available()\n")
+            "from tex2ldraw import lego, lego_program; lego_program.FETCHED = ''; assert not lego.available()\n")
     subprocess.run([sys.executable, "-c", code], check=True, cwd=os.path.dirname(ROOT),
                    env={**os.environ, "TEX2LDRAW_LEGO_BRIDGE": "", "TEX2LDRAW_CONFIG": str(tmp_path / "settings.json")})

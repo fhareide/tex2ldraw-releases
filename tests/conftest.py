@@ -4,7 +4,7 @@ import os
 
 import pytest
 
-from tex2ldraw import config, rebrickable
+from tex2ldraw import config, lego_program, rebrickable
 
 # The lego-bridge program is not part of this repo. Tests marked "lego" use a built one, the one named here
 # or the one packaging/get_lego_bridge.py fetched, and are skipped without it.
@@ -28,6 +28,7 @@ def pytest_collection_modifyitems(items):
 def lego_bridge(request, monkeypatch):
     """No test asks LEGO's side unless it is marked: the command of the program, or None."""
     marked = request.node.get_closest_marker("lego")
+    monkeypatch.setattr(lego_program, "FETCHED", "")
     monkeypatch.setenv("TEX2LDRAW_LEGO_BRIDGE", f'"{BRIDGE}"' if marked else "")
     return [BRIDGE] if marked else None
 

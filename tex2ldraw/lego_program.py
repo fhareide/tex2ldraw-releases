@@ -39,11 +39,18 @@ def named() -> list[str] | None:
     return [*(a.strip('"') for a in shlex.split(s, posix=sys.platform != "win32")), "serve"]
 
 
+# from source: where packaging/get_lego_bridge.py puts it, for those with access to it
+FETCHED = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "packaging", "build")
+
+
 def installed() -> list[str] | None:
-    """The program (its folder, lego-bridge) beside the settings file, or shipped with the packaged app."""
+    """The program (its folder, lego-bridge) beside the settings file, shipped with the packaged app, or
+    fetched for this copy of the source."""
     places = [os.path.dirname(config.config_path())]
     if getattr(sys, "frozen", False):
         places += [os.path.dirname(sys.executable), getattr(sys, "_MEIPASS", "")]
+    else:
+        places.append(FETCHED)
     for d in filter(None, places):
         if os.path.isfile(p := os.path.join(d, "lego-bridge", NAME)):
             return [p, "serve"]
