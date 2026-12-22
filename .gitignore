@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+out/
+build/
+*.egg-info/
+dist/
+/packaging/build/
+# LEGO's own data, for those with access to it (packaging/get_lego_bridge.py)
+/samples/
+/tex2ldraw/data/builder_*
+.DS_Store

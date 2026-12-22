@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tex2ldraw"
+version = "0.34.0"
+description = "Convert LEGO decoration textures into LDraw pattern parts"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+dependencies = [
+    "numpy",
+    "pillow",
+    "scipy",
+    "opencv-python-headless",
+    "shapely>=2.1",
+    "mapbox_earcut",
+    "truststore",  # HTTPS against the OS certificate store (frozen macOS builds have no CA bundle)
+    "keyring",  # the Rebrickable API key in the OS keychain (rebrickable.py)
+    "onnxruntime",  # text recognition (ocr.py)
+    "fonttools",  # glyph outlines for recognised text (text.py)
+    "pywebview>=5; sys_platform != 'linux'",  # the app window; Linux needs system GTK/Qt webview libraries
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+build = ["pyinstaller>=6"]
+
+[project.scripts]
+tex2ldraw = "tex2ldraw.cli:main"
+tex2ldraw-batch = "tex2ldraw.batch:main"
+tex2ldraw-ui = "tex2ldraw.ui.server:main"
+tex2ldraw-builder = "tex2ldraw.builder_app:main"
+tex2ldraw-cli = "tex2ldraw.cli_tool:main"
+tex2ldraw-ldd = "tex2ldraw.ldd:main"
+
+[tool.setuptools.packages.find]
+include = ["tex2ldraw*"]
+
+[tool.setuptools.package-data]
+tex2ldraw = ["data/*.json", "data/*.json.gz", "ui/static/*"]

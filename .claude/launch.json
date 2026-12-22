@@ -1,0 +1,42 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "tex2ldraw-ui",
+      "runtimeExecutable": ".venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "-m",
+        "tex2ldraw.ui",
+        "--port",
+        "8765",
+        "--no-browser"
+      ],
+      "port": 8765
+    },
+    {
+      "name": "tex2ldraw-ui-mac",
+      "runtimeExecutable": ".venv/bin/python",
+      "runtimeArgs": [
+        "-m",
+        "tex2ldraw.ui",
+        "--port",
+        "8765",
+        "--no-browser"
+      ],
+      "port": 8765
+    },
+    {
+      "name": "tex2ldraw-exe",
+      "runtimeExecutable": "dist/tex2ldraw.exe",
+      "runtimeArgs": [
+        "--port",
+        "8799",
+        "--no-browser"
+      ],
+      "env": {
+        "TEX2LDRAW_CONFIG": "packaging/build/test-settings.json"
+      },
+      "port": 8799
+    }
+  ]
+}

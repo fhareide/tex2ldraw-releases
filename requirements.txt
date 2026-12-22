@@ -1,0 +1,10 @@
+numpy
+pillow
+scipy
+opencv-python-headless
+shapely>=2.1
+mapbox_earcut
+truststore
+keyring
+pywebview>=5; sys_platform != 'linux'
+pytest

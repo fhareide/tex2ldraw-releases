@@ -1,0 +1,196 @@
+{
+ "fitted": "2026-10-22",
+ "samples": 1591,
+ "inks": {
+  "0": {
+   "name": "Black",
+   "rgb": [
+    50,
+    50,
+    50
+   ],
+   "pairs": 326,
+   "gain": 20.64
+  },
+  "82": {
+   "name": "Metallic_Gold",
+   "rgb": [
+    185,
+    149,
+    59
+   ],
+   "pairs": 37,
+   "gain": 2.57
+  },
+  "1": {
+   "name": "Blue",
+   "rgb": [
+    1,
+    95,
+    173
+   ],
+   "pairs": 33,
+   "gain": 1.4
+  },
+  "25": {
+   "name": "Orange",
+   "rgb": [
+    239,
+    128,
+    30
+   ],
+   "pairs": 30,
+   "gain": 1.08
+  },
+  "3": {
+   "name": "Dark_Turquoise",
+   "rgb": [
+    31,
+    163,
+    158
+   ],
+   "pairs": 15,
+   "gain": 0.83
+  },
+  "212": {
+   "name": "Bright_Light_Blue",
+   "rgb": [
+    140,
+    195,
+    232
+   ],
+   "pairs": 11,
+   "gain": 0.62
+  },
+  "484": {
+   "name": "Dark_Orange",
+   "rgb": [
+    153,
+    81,
+    48
+   ],
+   "pairs": 25,
+   "gain": 0.6
+  },
+  "2": {
+   "name": "Green",
+   "rgb": [
+    55,
+    148,
+    74
+   ],
+   "pairs": 30,
+   "gain": 0.56
+  },
+  "84": {
+   "name": "Medium_Nougat",
+   "rgb": [
+    153,
+    108,
+    72
+   ],
+   "pairs": 21,
+   "gain": 0.52
+  },
+  "85": {
+   "name": "Medium_Lilac",
+   "rgb": [
+    75,
+    55,
+    137
+   ],
+   "pairs": 9,
+   "gain": 0.36
+  },
+  "71": {
+   "name": "Light_Bluish_Grey",
+   "rgb": [
+    155,
+    155,
+    155
+   ],
+   "pairs": 37,
+   "gain": 0.34
+  },
+  "4": {
+   "name": "Red",
+   "rgb": [
+    200,
+    1,
+    2
+   ],
+   "pairs": 94,
+   "gain": 0.18
+  },
+  "92": {
+   "name": "Nougat",
+   "rgb": [
+    201,
+    137,
+    93
+   ],
+   "pairs": 12,
+   "gain": 0.13
+  },
+  "191": {
+   "name": "Bright_Light_Orange",
+   "rgb": [
+    249,
+    166,
+    40
+   ],
+   "pairs": 15,
+   "gain": 0.1
+  },
+  "330": {
+   "name": "Olive_Green",
+   "rgb": [
+    122,
+    128,
+    56
+   ],
+   "pairs": 4,
+   "gain": 0.1
+  },
+  "5": {
+   "name": "Dark_Pink",
+   "rgb": [
+    198,
+    74,
+    149
+   ],
+   "pairs": 23,
+   "gain": 0.09
+  },
+  "320": {
+   "name": "Dark_Red",
+   "rgb": [
+    118,
+    35,
+    48
+   ],
+   "pairs": 31,
+   "gain": 0.08
+  },
+  "128": {
+   "name": "Dark_Nougat",
+   "rgb": [
+    184,
+    133,
+    85
+   ],
+   "pairs": 4,
+   "gain": 0.08
+  },
+  "308": {
+   "name": "Dark_Brown",
+   "rgb": [
+    55,
+    34,
+    2
+   ],
+   "pairs": 27,
+   "gain": 0.07
+  }
+ }
+}
