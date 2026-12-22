@@ -1,0 +1,87 @@
+# Builds and tests lego-bridge, a program tex2ldraw uses, from its private repo:
+#   gh workflow run lego-bridge -R fhareide/tex2ldraw-releases
+#
+# The source is checked out with LEGO_BRIDGE_TOKEN (a fine-grained token with read-only Contents
+# access to that one repo) and is never committed here. This repo's logs are public, so what the
+# tests and the compiler print goes to a file; when a step fails, that file is put with the builds.
+#
+# The builds go to a draft release, which only the owner sees. Don't publish it here as it is: the
+# newest release on this page is what people download as tex2ldraw.
+name: lego-bridge
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch, tag or commit of lego-bridge to build"
+        type: string
+        default: main
+
+permissions:
+  contents: read
+
+env:
+  TAG: lego-bridge-build-${{ github.run_number }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --draft --title "$TAG" --notes "Not for publishing here" > /dev/null
+
+  build:
+    needs: draft
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: macos-latest, platform: macos-arm64, exe: lego-bridge}
+          - {os: windows-latest, platform: windows-x86_64, exe: lego-bridge.exe}
+          - {os: ubuntu-22.04, platform: linux-x86_64, exe: lego-bridge}  # older glibc, so it runs on more distributions
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      LOG: lego-bridge-log-${{ matrix.platform }}.txt
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: fhareide/lego-bridge
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.LEGO_BRIDGE_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: python -m pip install ".[build,dev]" >> "$LOG" 2>&1
+      - name: Test the source
+        run: python -m pytest -q >> "$LOG" 2>&1
+      - name: Linux needs patchelf
+        if: runner.os == 'Linux'
+        run: (sudo apt-get update -q && sudo apt-get install -y -q patchelf) >> "$LOG" 2>&1
+      - name: Build
+        run: python packaging/build.py >> "$LOG" 2>&1
+      - name: Test the build
+        env:
+          LEGO_BRIDGE_TESTED: dist/lego-bridge/${{ matrix.exe }}
+        run: python -m pytest -q >> "$LOG" 2>&1
+      - name: Pack
+        run: tar -C dist -czf "lego-bridge-${{ matrix.platform }}.tar.gz" lego-bridge
+      - name: Store
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" "lego-bridge-${{ matrix.platform }}.tar.gz" --clobber
+      - name: Store the log of a failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: if [ -f "$LOG" ]; then gh release upload "$TAG" "$LOG" --clobber; fi
