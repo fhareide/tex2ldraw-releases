@@ -170,26 +170,46 @@ def box_cells(W: int, H: int, box) -> list:
 
 
 MAX_CUTS = 6
+NEAR = 0.01  # of the height: a cut this near a cell's own border goes on it (0.3 LDU on a head), not beside it
 
 
-def kept_rows(mask: np.ndarray) -> list[float]:
+def level_edges(polys) -> list[float]:
+    """The heights of the cells' horizontal edges."""
+    out = set()
+    for p in polys:
+        p = np.asarray(p, float)
+        q = np.roll(p, -1, 0)
+        out |= set(p[(np.abs(p[:, 1] - q[:, 1]) < 1e-6) & (np.abs(p[:, 0] - q[:, 0]) > 1e-6), 1].tolist())
+    return sorted(out)
+
+
+def kept_rows(mask: np.ndarray, edges=()) -> list[float]:
     """Heights (working px) to cut the cells at, just above and below the rows holding what must
     stay as printed (mask), so the rest of a tall cell (a head's cylinder band) can be mirrored.
-    Close runs of rows are taken together, for at most MAX_CUTS cuts."""
+    Close runs of rows are taken together, for at most MAX_CUTS cuts. edges: the heights of the
+    cells' own borders (level_edges): a cut beside one would leave a strip a hair high all along
+    it, so it goes on the border where that is clear of what is kept (issue #76)."""
     H = mask.shape[0]
+    near = NEAR * H
     rows = np.nonzero(mask.any(1))[0]
     if not len(rows):
         return []
     runs = []
     for r in rows:
-        if runs and r <= runs[-1][1] + 2 * PAD:
+        if runs and r <= runs[-1][1] + 2 * PAD + near:
             runs[-1][1] = r + 1
         else:
             runs.append([int(r), int(r) + 1])
     while 2 * len(runs) > MAX_CUTS:
         k = int(np.argmin([b[0] - a[1] for a, b in zip(runs[:-1], runs[1:])]))
         runs[k:k + 2] = [[runs[k][0], runs[k + 1][1]]]
-    cuts = {float(max(r0 - PAD, 0)) for r0, _ in runs} | {float(min(r1 + PAD, H)) for _, r1 in runs}
+    edges = [0.0, float(H), *edges]
+
+    def snapped(y, lo, hi):
+        there = [e for e in edges if lo <= e <= hi]
+        return min(there, key=lambda e: abs(e - y)) if there else float(y)
+    cuts = {snapped(r0 - PAD, r0 - PAD - near, r0) for r0, _ in runs} \
+        | {snapped(r1 + PAD, r1, r1 + PAD + near) for _, r1 in runs}
     return sorted(c for c in cuts if 0 < c < H)
 
 

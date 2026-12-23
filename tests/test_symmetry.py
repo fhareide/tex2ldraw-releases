@@ -329,3 +329,35 @@ def test_mirror_half_needs_the_part_alike_on_both_sides():
     assert mirror_half([line], 1, [a, twin])[0] == [line]
     with pytest.raises(ValueError, match="not the same on both sides"):
         mirror_half([line], 1, [a, other])
+
+
+def test_a_cut_near_a_cells_border_goes_on_it():
+    """A cut a hair from the head's own row left a strip a hair high all round it (#76)."""
+    mask = np.zeros((1200, 100), bool)
+    mask[302:400] = True
+    assert plain.kept_rows(mask) == [300, 402]
+    assert plain.kept_rows(mask, [296.3, 404.5]) == [296.3, 404.5]
+    assert plain.kept_rows(mask, [301.0, 401.0]) == [301.0, 401.0]
+    assert plain.kept_rows(mask, [280.0, 303.0, 398.0, 420.0]) == [300, 402]  # too far, or through what is kept
+    mask[410:500] = True  # two kept areas with a hair between them are one
+    assert plain.kept_rows(mask) == [300, 502]
+    cell = np.array([[0, 5.5], [10, 5.5], [10, 20], [0, 30]])
+    assert plain.level_edges([cell]) == [5.5]
+
+
+def test_no_strips_beside_a_heads_rows(tmp_path):
+    """A mark on one side only, ending just past a row of the head."""
+    surf = surface_for("head-front")
+    size = 800
+    rows = plain.level_edges(c.poly for c in surf.scaled(size, size).cells)
+    row = min(rows, key=lambda y: abs(y - size * 0.26))
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    for x0 in (300, 460):
+        d.rectangle([x0, 420, x0 + 39, 460], fill=_rgba(0))
+    d.rectangle([250, int(row) + 4, 300, int(row) + 60], fill=_rgba(4))
+    img.save(tmp_path / "m.png")
+    res = convert(str(tmp_path / "m.png"), Options(target_size=size, symmetry=True, scale=100), surf)
+    assert "parent" in res.symmetry.kinds and "sub" in res.symmetry.kinds
+    heights = [np.ptp(np.asarray(c.poly)[:, 1]) for c in res.surface.cells]
+    assert min(heights) > plain.NEAR * size

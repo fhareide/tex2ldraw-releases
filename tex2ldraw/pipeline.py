@@ -610,16 +610,19 @@ def _mesh_symmetric(q: Quantized, opt: Options, colors: dict[int, LDColor], surf
     cells = None
     box = plain_mod.print_box(codes, a)
     _, has_mirror = sm.mirror_src(W, a)
-    ys = plain_mod.kept_rows((zone >= sm.ASYM) & (sym_codes != 16) & has_mirror[None, :])
+    kept_px = (zone >= sm.ASYM) & (sym_codes != 16) & has_mirror[None, :]
     if surf is not None:
         surf = sm.symmetric_surface(surf, a, right).merged()
         if box and len(surf.cells) <= 2:
             surf = plain_mod.framed(surf, box)
-        surf = plain_mod.cut_rows(surf, ys)
+        surf = plain_mod.cut_rows(surf, plain_mod.kept_rows(kept_px, plain_mod.level_edges(c.poly for c in surf.cells)))
         cells = surf.areas()
-    elif box or ys:
+    else:
         from shapely.geometry import box as rect
-        cells = plain_mod.cut_polys(plain_mod.box_cells(W, H, box) if box else [rect(0, 0, W, H)], ys)
+        flat_cells = plain_mod.box_cells(W, H, box) if box else [rect(0, 0, W, H)]
+        ys = plain_mod.kept_rows(kept_px, plain_mod.level_edges(c.exterior.coords[:-1] for c in flat_cells))
+        if box or ys:
+            cells = plain_mod.cut_polys(flat_cells, ys)
     # Master side as it is; the mirror side's asymmetric regions in mirrored coordinates, so
     # their cuts along the cells are snapped exactly like the master half's (then mirrored back).
     z = lay.region_zone

@@ -7,6 +7,7 @@ downloading the app.
 ## Unreleased
 
 - Formed stickers on LDraw's sticker backs stay on the part. On the curved slope 15068 the lower end of the sticker went into the part, and its folds did not line up with the part's ([#84](https://github.com/fhareide/tex2ldraw/issues/84)).
+- Fixed: with **Symmetric: half in a subpart, mirrored** on, a head could get a second row of lines a hair beside one of its own, all the way round ([#76](https://github.com/fhareide/tex2ldraw/issues/76)).
 
 ## 0.35.0
 
