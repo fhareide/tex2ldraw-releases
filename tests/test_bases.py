@@ -106,16 +106,32 @@ def test_paint_clipping_a_corner_is_a_speck(tmp_path):
     """Paint bled past an island's edge clips the next triangles: more px than a speck, but
     a small share of them, so the share rule leaves it out (and keeping it by hand overrides)."""
     objs = grid()
-    a = png(tmp_path / "a.png", [(12, 12, 28, 28), (39, 39, 43, 43)])  # cells (1..2, 1..2), and a corner dot at (4, 4)
+    # (20 px a cell) the rows 0..4, and a dot round the corner of (7, 7): under 1% of the paint, as bled paint is
+    a = png(tmp_path / "a.png", [(2, 2, 158, 98), (139, 139, 143, 143)], size=160)
     prints = [{"texture": "a", "path": a, "place": None}]
     loose = bases.compute(objs, ["Shell"], prints, speck_px=8, speck_share=0)
-    assert (4, 4) in cells_of(loose["patch"]["Shell"]) and len(loose["patches"]) == 2
+    assert (7, 7) in cells_of(loose["patch"]["Shell"]) and len(loose["patches"]) == 2
     d = bases.compute(objs, ["Shell"], prints, speck_px=8)
-    assert cells_of(d["patch"]["Shell"]) == {(r, c) for r in range(1, 3) for c in range(1, 3)}
+    assert cells_of(d["patch"]["Shell"]) == {(r, c) for r in range(5) for c in range(8)}
     assert not d["patches"][0]["kept"]
     dot = [i for i, p in enumerate(loose["patch"]["Shell"]) if p == 1]
     kept = bases.compute(objs, ["Shell"], prints, speck_px=8, edits={"Shell": {"add": dot}})
     assert [p["kept"] for p in kept["patches"]] == [False, True]
+
+
+def test_thin_lines_on_large_triangles_are_print(tmp_path):
+    """A crack across a mould of few, large triangles covers little of them, but it is the print:
+    left out as a speck, the part was saved without it (issue #66)."""
+    objs = grid(2)
+    a = png(tmp_path / "a.png", [(20, 100, 380, 106)], size=400)
+    d = bases.compute(objs, ["Shell"], [{"texture": "a", "path": a, "place": None}])
+    assert cells_of(d["patch"]["Shell"], 2) == {(0, 0), (0, 1)}
+    assert d["patches"][0]["px"] == d["prints"][0]["px"] and d["prints"][0]["outside"] == 0
+    # beside a print that is not ticked, it is measured against its own paint
+    b = png(tmp_path / "b.png", [(0, 0, 400, 400)], size=400)
+    d = bases.compute(objs, ["Shell"], [{"texture": "b", "path": b, "place": None, "used": False},
+                                        {"texture": "a", "path": a, "place": None}])
+    assert cells_of(d["patch"]["Shell"], 2) == {(0, 0), (0, 1)}
 
 
 def test_atlas_padding_is_no_print(tmp_path):
@@ -144,7 +160,9 @@ def test_an_empty_base_made_on_its_own_is_made_again(tmp_path, monkeypatch):
     keep = {"keys": ["Shell"], "patch": {"Shell": [-1, -1]}}
     bases.save("1", {**keep, "auto": True})
     assert bases.missing("1")
-    bases.save("1", {**keep, "auto": True, "padding": True})  # nothing is printed: not made over and over
+    bases.save("1", {**keep, "auto": True, "padding": True})  # by 0.35.0, which left thin prints out
+    assert bases.missing("1")
+    bases.save("1", {**keep, "auto": True, "padding": True, "thin": True})  # nothing is printed: not made over and over
     assert not bases.missing("1")
     bases.save("1", {**keep, "auto": False})
     assert not bases.missing("1")

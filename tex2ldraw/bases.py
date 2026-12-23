@@ -37,6 +37,10 @@ SPECK_PX = 8  # a patch no print paints more texture px of than this is a speck,
 # island's edge clips the next triangles (LEGO's atlases bleed on purpose), at most ~12% of them
 # on 24111, where the real areas are 54% and more
 SPECK_SHARE = 0.2
+# ... but not one that holds this much of what a print paints on the mould: thin lines cover little of
+# the large triangles they cross (6192's cracks, issue #66: 11%, all of the print), while paint bled
+# past an edge is next to nothing of its print (24111, 6329: at most 0.5%)
+SPECK_OF_PRINT = 0.02
 PADDING = 0.05  # one colour over at least this share of the texture can be atlas padding (without_padding)
 
 
@@ -63,9 +67,10 @@ def load(stem: str | None) -> dict | None:
 
 def missing(stem: str) -> bool:
     """Whether a mould still needs its base made: it has none, or one made on its own came out
-    empty (before 0.35.0 atlas padding could do that), which saves every print with no faces."""
+    empty (atlas padding could do that before 0.35.0, thin prints before "thin"), which saves every
+    print with no faces."""
     data = load(stem)
-    return not data or bool(data.get("auto")) and not data.get("padding") and not any(p >= 0 for ids in data["patch"].values() for p in ids)
+    return not data or bool(data.get("auto")) and not (data.get("padding") and data.get("thin")) and not any(p >= 0 for ids in data["patch"].values() for p in ids)
 
 
 def stamp(stem: str | None) -> str | None:
@@ -272,10 +277,11 @@ def compute(objs: dict, keys: list[str], prints: list[dict], speck_px: int = SPE
     point on them (resolve). mirror: symmetric base settings (mirror_objs); the patches are
     then on the rebuilt mesh, and made mirror images of each other in its mirror zone.
     speck_px / speck_share: a patch no print paints more texture px of, or covers this share of
-    its triangles' texture px, is a speck and left out (unless added by hand).
+    its triangles' texture px, is a speck and left out (unless added by hand); the share does not
+    count against a patch with SPECK_OF_PRINT of all that a print paints on the mould.
 
     Returns {"keys", "prints" (without paths, each with "tris": {key: painted triangles},
-    "outside": the opaque px it paints off the base), "hits" ({key: prints painting each
+    "px": the opaque px it paints on the mould, "outside": those off the base), "hits" ({key: prints painting each
     triangle}), "patch" ({key: patch number per triangle, -1 off the base}), "patches"
     ([{"key", "tris", "area", "px", "prints", "kept" (added by hand, all of it), "mirror": its
     mirror image's number (itself when symmetric) or None}], largest first), "speck_px",
@@ -310,7 +316,9 @@ def compute(objs: dict, keys: list[str], prints: list[dict], speck_px: int = SPE
                 px[k].append(n)
             rec["tris"][k] = np.flatnonzero(n).tolist()
             rec.setdefault("_px", {})[k] = n
+        rec["px"] = int(sum(n.sum() for n in rec["_px"].values()))
         out_prints.append(rec)
+    whole = np.array([p["px"] for p in out_prints if p.get("used", True)])  # as px[k]'s rows
     hits, patch, patches, total, on_area = {}, {}, [], 0.0, 0.0
     for k, m in meshes.items():
         n = len(m.tris)
@@ -325,11 +333,11 @@ def compute(objs: dict, keys: list[str], prints: list[dict], speck_px: int = SPE
         sel &= ~flat[k]
         edges = _edges(m.tris)
         comp = _components(sel, edges)
-        for c in range(comp.max() + 1):  # specks: no print paints more than speck_px or speck_share of the patch
+        for c in range(comp.max() + 1):  # specks: no print paints more than speck_px and enough of the patch
             mine = comp == c
             got = stack[:, mine].sum(1)
             cover = got / np.maximum(uv[k][mine].sum() * np.asarray(size, float), 1e-9) if len(got) else got
-            speck = got.max(initial=0) <= speck_px or cover.max(initial=0) < speck_share
+            speck = not ((got > speck_px) & ((cover >= speck_share) | (got >= SPECK_OF_PRINT * whole))).any()
             if speck and not set(np.flatnonzero(mine)) & added:
                 sel[mine] = False
         # holes: a plain piece bordered by the base alone (no open edge), smaller than what borders it

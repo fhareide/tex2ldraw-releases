@@ -8,6 +8,7 @@ downloading the app.
 
 - Formed stickers on LDraw's sticker backs stay on the part. On the curved slope 15068 the lower end of the sticker went into the part, and its folds did not line up with the part's ([#84](https://github.com/fhareide/tex2ldraw/issues/84)).
 - Fixed: with **Symmetric: half in a subpart, mirrored** on, a head could get a second row of lines a hair beside one of its own, all the way round ([#76](https://github.com/fhareide/tex2ldraw/issues/76)).
+- Fixed: a print of thin lines could be saved with no print at all on LEGO's own mesh, as the cracks and the Battle Droid face on the curved brick 6192 ([#66](https://github.com/fhareide/tex2ldraw/issues/66)). The shared base took the lines for specks. An empty base is made again when you open the part.
 
 ## 0.35.0
 

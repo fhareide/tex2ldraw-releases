@@ -3218,6 +3218,7 @@ class App:
             crops.sort(key=lambda c: -c["px"])
             out.append({"texture": p["texture"], "used": used.get(p["texture"], True), "px": int(got.sum()),
                         "share": float(got.sum() / max(room.sum(), 1e-9)),
+                        "main": bool(got.sum() >= bases.SPECK_OF_PRINT * max(p["px"], 1)),
                         "size": [w, h], "crops": crops[:4], "more": max(0, len(crops) - 4)})
         out.sort(key=lambda r: (not r["used"], -r["px"]))
         return {"patch": number, "tris": patch["tris"], "kept": patch["kept"], "speck_px": draft["speck_px"],
@@ -3236,7 +3237,7 @@ class App:
                                  "edits": draft["edits"], "share": draft["share"], "mirror": draft["mirror"],
                                  "prints": [{"texture": p["texture"], "place": p.get("place"), "used": p.get("used", True)}
                                             for p in draft["prints"]], "auto": bool(body.get("auto")),
-                                 "padding": True})  # made without atlas padding (bases.missing)
+                                 "padding": True, "thin": True})  # made without atlas padding, and with thin prints (bases.missing)
         with progress.share(0.2, 1.0), progress.no_cancel():
             self._refit(fam)
         with self._lock:

@@ -7818,7 +7818,7 @@ function renderBase() {
         <div class="bsub">Patterned areas</div>${patches || `<div class="hint">None: no ticked print paints the part.</div>`}
         <label class="row" style="margin-top:6px" title="An area no print paints more texture pixels of than this is a speck (anti-aliasing), left out">Ignore specks up to
           <input id="baseSpeck" type="number" min="0" max="500" step="1" value="${d.speck_px}" style="width:60px"> px</label>
-        <label class="row" title="An area no print covers this much of is a speck too: paint bled past the edge of a UV island clips the next triangles">or covering under
+        <label class="row" title="An area no print covers this much of is a speck too: paint bled past the edge of a UV island clips the next triangles. Thin lines that are a real part of a print are kept">or covering under
           <input id="baseShare" type="number" min="0" max="100" step="1" value="${Math.round(d.speck_share * 100)}" style="width:60px"> % of the area</label>
         ${added || removed ? `<div class="hint">Your changes: ${[added && `${added} triangle${added === 1 ? "" : "s"} added`,
           removed && `${removed} taken out`].filter(Boolean).join(", ")}. <a href="#" id="baseUndrop">Undo them all</a></div>` : ""}
@@ -7865,7 +7865,7 @@ function whyShots() {
   const d = FAM.why && FAM.why.data;
   return d ? d.prints.flatMap((r) => r.crops.map((c) => ({ r, c }))) : [];
 }
-const speckAlone = (r, d) => r.px <= d.speck_px || r.share < d.speck_share;
+const speckAlone = (r, d) => r.px <= d.speck_px || (r.share < d.speck_share && !r.main);
 function openShot(i) {
   const shots = whyShots(); if (!shots.length) return;
   FAM.shot = (i + shots.length) % shots.length;
@@ -7908,7 +7908,7 @@ function whyHtml(p) {
       <div class="wname">${esc(r.texture.split("_")[0])}${r.used ? "" : " (not ticked)"} · ${r.px} px· ${Math.round(r.share * 100)}%${speckAlone(r, d) ? " <span class='muted'>(a speck alone)</span>" : ""}${r.more ? ` <span class="muted">· ${r.more} more place${r.more === 1 ? "" : "s"}</span>` : ""}</div>
       <div class="wcrops">${r.crops.map((c) => crop(r, c)).join("")}</div></div>`).join("")}
     <div class="hint">Outlined: the area's triangles on each texture, where the print paints them. Checkered: transparent. Click a crop to enlarge it.
-      An area stays when some ticked print paints more than ${d.speck_px} px and ${Math.round(d.speck_share * 100)}% of it.</div></div>`;
+      An area stays when some ticked print paints more than ${d.speck_px} px and ${Math.round(d.speck_share * 100)}% of it, or it holds a real part of that print (thin lines cover little).</div></div>`;
 }
 $("baseSec").onchange = (e) => {
   const c = e.target;
