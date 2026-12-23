@@ -549,6 +549,40 @@ def decoration_textures(deco: str, revision: str = "") -> list[str]:
 
 
 # -- the fit ------------------------------------------------------------------------------------
+def _from_the_edges(sample: np.ndarray, target: geomdump.FaceMesh, ld: np.ndarray, res: float):
+    """(offset, residual) of a mould fitted from the sides of the tracker part's box, None when no
+    start is clearly better than res. A part with more on it than the mould (a torso with arms and
+    hands, issue #70) has its middle elsewhere, so the fit from there slides to a wrong place."""
+    import itertools
+
+    from scipy.spatial import cKDTree
+    (a0, a1), (b0, b1) = (ld.min(0), ld.max(0)), (sample.min(0), sample.max(0))
+    if np.all(a1 - a0 <= b1 - b0 + 1):  # nothing more on it
+        return None
+    small = _split(target.tris, np.zeros(len(target.tris)), 1.5)[0]
+    cloud, index = cKDTree(small.mean(1)), geomdump._TriIndex(small)
+    # the mean, no point counting more than reach: the median does not see the few faces that tell up from down
+    rough = lambda t, reach: float(np.minimum(cloud.query(sample + t, distance_upper_bound=reach)[0], reach).mean())  # noqa: E731
+    exact = lambda t, reach: float(np.minimum(np.sqrt(index.nearest(sample + t)[1]), reach).mean())  # noqa: E731
+
+    def settle(t, steps, reach, off=rough):
+        at, moves = off(t, reach), np.vstack([np.eye(3), -np.eye(3)])
+        for step in steps:
+            moved = True
+            while moved:
+                moved = False
+                for move in moves * step:
+                    if (now := off(t + move, reach)) < at - 1e-6:
+                        t, at, moved = t + move, now, True
+        return t, at
+    sides = [sorted({round(float(v), 2) for v in (a0[i] - b0[i], (a0[i] + a1[i] - b0[i] - b1[i]) / 2, a1[i] - b1[i])}) for i in range(3)]
+    tried = sorted((settle(np.array(start), (4.0, 2.0, 1.0), 6.0) for start in itertools.product(*sides)), key=lambda x: x[1])
+    t, _ = min((settle(t, (1.0, 0.5), 2.0) for t, _ in tried[:3]), key=lambda x: x[1])
+    t, _ = settle(t, (0.5, 0.2, 0.05), 2.0, exact)
+    got = geomdump._residual(sample, target, t)
+    return (t, got) if got < 0.7 * res else None
+
+
 def fit(objs: dict, target_tris: np.ndarray) -> tuple[np.ndarray, np.ndarray, float]:
     """(R, t, residual LDU) moving an OBJ's objects onto a part's triangles (p @ R.T + t), found
     as geomdump fits an original to a library part: by its plain shell, the offset first, then
@@ -565,6 +599,8 @@ def fit(objs: dict, target_tris: np.ndarray) -> tuple[np.ndarray, np.ndarray, fl
         res = geomdump._residual(sample, target, t)
     R = np.eye(3)
     tris = shell.reshape(-1, 3, 3)
+    if res > 0.5 and (edge := _from_the_edges(sample, target, ld, res)):
+        t, res = edge
     if res > 0.5:
         with progress.share(0.2, 0.8, "Trying other ways to line the two up"):
             res2, R2, t2 = geomdump._search(shell[:: max(1, len(shell) // 400)], target, ld)

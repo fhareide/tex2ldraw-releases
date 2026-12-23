@@ -372,6 +372,24 @@ def test_fit_moves_the_mould_onto_the_part():
     assert res < 0.2 and np.allclose(R, np.eye(3)) and t == pytest.approx([-3.0, 2.0, -5.0], abs=0.2)
 
 
+def test_fit_of_a_part_with_more_on_it_than_the_mould(monkeypatch):
+    """A torso with its arms and hands on (issue #70): the hands reach forward and down, so the
+    middle of the part is not the middle of LEGO's mould, which is the torso alone."""
+    def box(x0, x1, y0, y1, z0, z1):
+        c = np.array([[x, y, z] for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)], float)
+        return [c[[a, b, d]] for q in ((0, 1, 3, 2), (4, 5, 7, 6), (0, 1, 5, 4), (2, 3, 7, 6), (0, 2, 6, 4), (1, 3, 7, 5))
+                for a, b, d in (q[:3], (q[0], q[2], q[3]))]
+    torso = np.array(box(-18, 18, 0, 32, -10, 10) + box(-6, 6, -12, 0, -6, 6))
+    arms = np.array(box(-31, -19, 4, 39, -24, 4) + box(19, 31, 4, 39, -24, 4))
+    fine, _ = review._split(torso, np.arange(len(torso)), 4.0)
+    objs = {"Shell": geomdump.FaceMesh(fine + [10.0, -32.0, 0.0], np.zeros((len(fine), 3, 2)))}
+    part = np.concatenate([torso, arms])
+    R, t, res = review.fit(objs, part)
+    assert np.allclose(R, np.eye(3)) and res < 0.3 and t == pytest.approx([-10.0, 32.0, 0.0], abs=0.3)
+    monkeypatch.setattr(review, "_from_the_edges", lambda *a: None)  # from the middle alone it ends up elsewhere
+    assert np.abs(review.fit(objs, part)[1] - [-10.0, 32.0, 0.0]).max() > 1
+
+
 def test_pages_and_pictures_only_from_known_sites(tracker):
     tp = review.tracker_parts()["3626cp01"]
     assert review.page_url(tp, "tracker") == "https://library.ldraw.org/parts/unofficial/parts/3626cp01.dat"
