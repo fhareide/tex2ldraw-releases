@@ -16,7 +16,7 @@ from __future__ import annotations
 import json
 import os
 
-KEYS = ("ldraw_dir", "unofficial_dir", "textures_dir", "geomdump_dir", "ldd_dir", "out_dir")
+KEYS = ("ldraw_dir", "unofficial_dir", "textures_dir", "geomdump_dir", "ldd_dir", "out_dir", "projects_dir")
 # Folders of one's own with LEGO's textures and meshes, once set in Settings. No longer read from the
 # settings or saved to them: prints and meshes are the ones the app fetched or imported itself
 # (downloads_dir), so a part is never fitted from an older file of the same number beside them. The
@@ -74,12 +74,18 @@ def _default_ldd() -> str:
     return ""
 
 
+def work_dir() -> str:
+    """The folder the user's work is in, unless Settings says otherwise: one folder in it for the single
+    parts, one for the projects (TEX2LDRAW_WORK overrides it). Up to 0.34.0 parts were saved right in it."""
+    return os.environ.get("TEX2LDRAW_WORK") or os.path.join(os.path.expanduser("~"), "Documents", "tex2ldraw")
+
+
 def defaults() -> dict:
     return {"ldraw_dir": _default_ldraw(), "unofficial_dir": os.environ.get("TEX2LDRAW_UNOFFICIAL", ""),
             "textures_dir": os.environ.get("TEX2LDRAW_TEXTURES", ""),
             "geomdump_dir": os.environ.get("TEX2LDRAW_GEOMDUMP") or _sample("GeomDump"),
             "ldd_dir": _default_ldd(),
-            "out_dir": os.path.join(os.path.expanduser("~"), "Documents", "tex2ldraw"),
+            "out_dir": os.path.join(work_dir(), "Single parts"), "projects_dir": os.path.join(work_dir(), "projects"),
             "author": "", "ldraw_user": "", "license": LICENSE, "digits": str(DIGITS), "auto_update": "off", "downloads_dir": ""}
 
 
@@ -186,7 +192,7 @@ def downloads_dir() -> str:
 def _old_download_roots() -> list[str]:
     """Where downloads went before downloads_dir: the output folder in the settings and the
     default one."""
-    return list(dict.fromkeys(os.path.abspath(o) for o in (get("out_dir") or "out", defaults()["out_dir"])))
+    return list(dict.fromkeys(os.path.abspath(o) for o in (get("out_dir") or "out", work_dir())))
 
 
 def old_download_dirs(sub: str) -> list[str]:
@@ -199,9 +205,8 @@ def old_download_dirs(sub: str) -> list[str]:
 
 
 def projects_dir() -> str:
-    """Where the app makes a folder for each set added, and for the single parts
-    (TEX2LDRAW_PROJECTS overrides it)."""
-    return os.environ.get("TEX2LDRAW_PROJECTS") or os.path.join(defaults()["out_dir"], "projects")
+    """Where the app makes a folder for each set and project added."""
+    return get("projects_dir")
 
 
 def builder_dir() -> str:

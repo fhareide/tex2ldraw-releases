@@ -101,8 +101,8 @@ class Project:
 
     @property
     def parts_dir(self) -> str:
-        if self.kind == "singles":  # single parts go where Settings says
-            return os.path.abspath(config.get("out_dir"))
+        if self.kind == "singles":  # beside their list, in the folder Settings names
+            return self.folder
         return os.path.join(self.folder, PARTS)
 
     @property
@@ -222,6 +222,28 @@ class Project:
             self.save()
             return it
 
+    def link(self, found: dict[str, dict]) -> list[str]:
+        """Put prints saved before on the list with their .dat files where they are (earlier.parts());
+        the keys of those that were not here, or here but not saved."""
+        out = []
+        with self.lock:
+            for key, f in found.items():
+                if key in self.data.get("removed", {}):
+                    continue
+                it = next((it for it in self.items if it["key"] == key), None)
+                if it and it.get("export"):
+                    continue
+                if not it:
+                    self.add_textures(f["textures"], {"name": f["title"]}, save=False)
+                    it = self.item(key)
+                it["export"] = {"file": f["file"], "at": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(f["at"])),
+                                "linked": True, "title": f["title"]}
+                it["status"] = "exported"
+                out.append(key)
+            if out:
+                self.save()
+        return out
+
     def remove(self, keys) -> None:
         """Take parts off the list; no file goes. A piece is kept aside with its settings, for restore()
         and for when it is added again; a set's part not fetched yet ("set:...") is only hidden."""
@@ -294,6 +316,8 @@ class Project:
             return "todo"
         if not os.path.isfile(self.export_path(it)):
             return "missing"
+        if e.get("linked"):  # saved before the app kept its settings: nothing to compare with
+            return "done"
         return "done" if e.get("hash") == settings_hash(it.get("settings")) else "outdated"
 
     def counts(self) -> dict:
@@ -347,6 +371,10 @@ def remember(folder: str | None):
 # -- the projects on the home page ----------------------------------------------
 # projects.json: "list" the folders shown, "off" those taken off it, "singles" the single parts' one.
 def _same(a: str, b: str) -> bool:
+    try:
+        return os.path.samefile(a, b)  # Projects and projects are one folder on most Macs and PCs
+    except OSError:
+        pass
     return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
 
 
@@ -386,6 +414,29 @@ def relist(folder: str, at: int = 0) -> None:
     _write_recent(d)
 
 
+def known() -> list[str]:
+    """Every project folder ever noted, those taken off the home page or gone since too."""
+    d = _recent_data()
+    return list(dict.fromkeys(d.get("list", []) + d.get("recent", []) + d.get("off", [])
+                              + ([d["singles"]] if d.get("singles") else [])))
+
+
+def is_singles(folder: str) -> bool:
+    try:
+        return Project.open(folder).kind == "singles"
+    except (OSError, ValueError):
+        return False
+
+
+def looked_for_earlier(done: bool = False) -> bool:
+    """Whether work from before the home page has been looked for (done: it has now)."""
+    d = _recent_data()
+    if done and not d.get("earlier"):
+        d["earlier"] = True
+        _write_recent(d)
+    return bool(d.get("earlier"))
+
+
 def find_set(sku: str) -> str | None:
     """The folder of the set's project, also when it was taken off the home page: the one made for
     the set, else one from before that is named after it and has only its parts."""
@@ -411,20 +462,50 @@ def free_folder(parent: str, name: str) -> str:
     return path
 
 
+class Unreachable(ValueError):
+    """The folder the single parts are in can't be read or made now."""
+
+
 def singles(create: bool = False) -> Project | None:
-    """The project the single parts are kept in; made at the first one."""
+    """The single parts: their list is in the folder they are saved to (Settings), made at the first
+    one. It goes along when Settings names another folder; the parts saved before stay where they are."""
     d = _recent_data()
-    folder = d.get("singles")
-    if folder and os.path.isfile(os.path.join(folder, FILE)):
-        return Project.open(folder)
-    if not create:
-        return None
-    folder = os.path.join(config.projects_dir(), SINGLES)
-    if not os.path.isfile(os.path.join(folder, FILE)):
-        p = Project(folder, {"version": VERSION, "name": SINGLES, "kind": "singles", "created": _now(),
-                             "sources": [], "items": []})
-        p.save()
-    p = Project.open(folder)
-    d["singles"] = p.folder
-    _write_recent(d)
-    return p
+    has = lambda f: bool(f) and os.path.isfile(os.path.join(f, FILE))  # noqa: E731
+    old, folder = d.get("singles"), os.path.abspath(config.get("out_dir") or SINGLES)
+    if has(folder) and not is_singles(folder):  # a project's own folder
+        folder = os.path.join(folder, SINGLES)
+    if not has(folder):
+        if has(old):
+            try:
+                _move_list(old, folder)
+            except OSError:  # that folder can't be written to: the list stays
+                folder = old
+        elif create:
+            try:
+                Project(folder, {"version": VERSION, "name": SINGLES, "kind": "singles", "created": _now(),
+                                 "sources": [], "items": []}).save()
+            except OSError as e:  # on a drive that isn't connected, say
+                raise Unreachable(f"The single parts folder can't be used: {folder}. Connect its drive, or pick another folder in Settings.") from e
+        else:
+            return None
+    if old != folder:
+        d["singles"] = folder
+        if old:
+            d["recent"] = [folder if _same(p, old) else p for p in d.get("recent", [])]
+            if d.get("last") and _same(d["last"], old):
+                d["last"] = folder
+        _write_recent(d)
+    return Project.open(folder)
+
+
+def _move_list(old: str, new: str) -> None:
+    p = Project.open(old)
+    for it in [*p.items, *p.data.get("removed", {}).values()]:
+        if it.get("export"):
+            it["export"]["file"] = os.path.abspath(p.export_path(it))
+    Project(new, p.data).save()
+    os.remove(p.path)
+    try:
+        os.rmdir(p.folder)  # only when nothing else is in it
+    except OSError:
+        pass

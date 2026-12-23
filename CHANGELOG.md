@@ -9,9 +9,11 @@ downloading the app.
 A clearer left panel, and fixes for the first issues reported on 0.34.0.
 
 - New: the left panel starts with a home page. **Single parts** is always at the top, with every set you added as a card below it. A set's page shows its parts as pictures: missing, saved by you, and in LDraw already. Your projects are cards there too; their folders are unchanged.
-- New: **+ Add set** finds a set, ticks the printed parts LDraw lacks and adds it, with no project to make first. **+ Add part** adds one part to Single parts. Photos, your own images and Lego Digital Designer are in the same window.
+- New: **+ Add set** finds a set, ticks the printed parts LDraw lacks and adds it, with no project to make first. No part opens until you pick one. Its parts and its stickers are always both shown. **+ Add part** adds one part to Single parts. Photos, your own images and Lego Digital Designer are in the same window.
 - New: **⋯ > Remove from list** takes a set or part you are done with off the list, with **Undo**. No file is deleted, and adding it again brings its settings back.
+- New: single parts and projects each have a folder of their own, `Single parts` and `projects` in `Documents/tex2ldraw`. Settings can change both; a folder you chose before is kept for single parts.
 - New: a search over everything on your list.
+- New: work from earlier versions is found at the first start: your projects, and the parts you saved without one, which go under Single parts. No file is moved. **⋯ > Find earlier work…** looks in another folder.
 - Fixed: one sticker in a project turned off the shared bases of all its parts.
 
 - Fixed: pinned points moved when you dragged the line they are on (#73). They now stay put when you drag, Move, Rotate, Scale or Align; unpin them, or type a place in **Position**, to move them.

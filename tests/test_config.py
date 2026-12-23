@@ -8,8 +8,8 @@ old_download_dirs = config.old_download_dirs  # conftest turns it off for every 
 def _fresh(tmp_path, monkeypatch, **saved):
     monkeypatch.setenv("TEX2LDRAW_CONFIG", str(tmp_path / "cfg" / "settings.json"))
     monkeypatch.setattr(config, "_cache", None)
-    if config.defaults.__name__ == "defaults":  # not this computer's own default output folder
-        monkeypatch.setattr(config, "defaults", lambda d=config.defaults: {**d(), "out_dir": str(tmp_path / "default")})
+    if config.work_dir.__name__ == "work_dir":  # not this computer's own work folder
+        monkeypatch.setattr(config, "work_dir", lambda: str(tmp_path / "default"))
     if saved:
         config.save(saved)
 
@@ -37,7 +37,7 @@ def test_downloads_found_in_the_default_output_folder(tmp_path, monkeypatch):
     # The output folder was changed before updating: the downloads are still in the default one.
     default = tmp_path / "Documents" / "tex2ldraw"
     (default / "builder-app").mkdir(parents=True)
-    monkeypatch.setattr(config, "defaults", lambda d=config.defaults: {**d(), "out_dir": str(default)})
+    monkeypatch.setattr(config, "work_dir", lambda: str(default))
     _fresh(tmp_path, monkeypatch, out_dir=str(tmp_path / "Dropbox"))
     assert config.builder_dir() == str(default / "builder-app")
 
@@ -49,7 +49,7 @@ def test_downloads_from_before_are_still_read(tmp_path, monkeypatch):
     default = tmp_path / "Documents" / "tex2ldraw"
     (default / "builder-app" / "GeomDump" / "OBJ").mkdir(parents=True)
     (default / "builder-app" / "GeomDump" / "OBJ" / "3814.obj").write_text("o Shell\n")
-    monkeypatch.setattr(config, "defaults", lambda d=config.defaults: {**d(), "out_dir": str(default)})
+    monkeypatch.setattr(config, "work_dir", lambda: str(default))
     new = tmp_path / "Dropbox"
     (new / "builder-app" / "textures").mkdir(parents=True)
     _fresh(tmp_path, monkeypatch, out_dir=str(new))

@@ -127,6 +127,13 @@ def test_an_ldraw_part_is_shared_under_names_of_its_own(app, monkeypatch):
     assert old["part"]["part"] == new["part"]["part"] == "3846z"
     assert lego_parts.BY_DESIGN[DESIGN].part != lego_parts.BY_DESIGN[f"{DESIGN}-revc"].part
     assert new["part"]["fit"]["chosen"] == "3846z"
+    # the original model beside it is lined up with the library's part, studs and all
+    asked = []
+    mesh = geomdump.load_obj(geomdump.obj_path("99999-revc"))
+    monkeypatch.setattr(geomdump, "part_mesh", lambda stem, part, *a, **k: (asked.append(part), (mesh, 0.1))[1])
+    monkeypatch.setattr("tex2ldraw.ldraw_lib.stud_instances", lambda part: (asked.append(part), [])[1])
+    assert app.api_original3d({"image": NEW, "design": f"{DESIGN}-revc"})["available"]
+    assert set(asked) == {"3846z.dat"} and len(asked) == 3
 
 
 def test_a_project_part_follows_its_print(app, tmp_path):

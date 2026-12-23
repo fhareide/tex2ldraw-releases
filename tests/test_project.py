@@ -131,7 +131,7 @@ def test_per_side_colour_counts_hash():
 @pytest.fixture
 def home(tmp_path, monkeypatch):
     monkeypatch.setenv("TEX2LDRAW_CONFIG", str(tmp_path / "cfg" / "settings.json"))
-    monkeypatch.setenv("TEX2LDRAW_PROJECTS", str(tmp_path / "projects"))
+    monkeypatch.setenv("TEX2LDRAW_WORK", str(tmp_path))
     monkeypatch.setattr(project.config, "_cache", None)
     yield tmp_path
     project.config._cache = None
@@ -234,7 +234,7 @@ def test_app_home(home, monkeypatch):
     app = server.App.__new__(server.App)
     app.project, app._cards, app._dirs, app._files, app._color_by_name = None, {}, {}, [], {}
     app._part_label = lambda d: d or ""
-    assert app.api_home() == {"singles": None, "sets": [], "textures": 0}
+    assert app.api_home() == {"singles": None, "sets": [], "textures": 0, "earlier": False}
     one = app.api_home_singles()["project"]
     got = app.api_home_set({"sku": "10305"})["project"]
     assert got["kind"] == "set" and got["name"] == "10305 Castle" and got["folder"].startswith(str(home / "projects"))
@@ -260,3 +260,90 @@ def test_stickers_leave_the_shared_bases_alone(home, monkeypatch):
     app.project = Project.open(str(home / "p"), create=True)
     app.project.add_textures(["6586448_01.png"], {"design": "sticker-6586448"})
     assert app.api_families() == {"families": [], "made": []}
+
+
+def test_work_from_before_the_home_page_is_found(home, monkeypatch):
+    """Projects no longer among the latest, and prints saved without a project, come on the list where they are."""
+    from tex2ldraw.ui import server
+    out = home / "out"
+    (out / "s").mkdir(parents=True)
+    monkeypatch.setenv("TEX2LDRAW_WORK", str(out))  # parts were saved right in the work folder
+    for n in ("shown", "forgotten", "off"):
+        Project.open(str(home / "old" / n), create=True)
+    project._write_recent({"last": None, "recent": [str(home / "old" / "shown"), str(home / "old" / "off")]})
+    project.unlist(str(home / "old" / "off"))
+    tile = "1001491_0_VME_11098138_LEG_deko_1.png"
+    (out / "my torso.dat").write_text("0 Minifig Torso with Lion\n0 Name: x\n0 // Front pattern from " + TORSO[0] + "\n3 16 0 0 0 1 0 0 0 0 1\n")
+    (out / "my torso.dat").with_name("s").joinpath("my torsos01.dat").write_text("0 half\n")
+    (out / "98138p1001491.dat").write_text("0 Tile with Log\n")
+    (out / "3001.dat").write_text("0 Brick  2 x  4\n")
+    app = server.App.__new__(server.App)
+    app.project, app._cards, app._color_by_name = None, {}, {}
+    app._files = TORSO + [tile]
+    app._dirs = {f: "x" for f in app._files}
+    app._part_label = lambda d: d or ""
+    app._item_design = lambda it: it["design"]
+    monkeypatch.setattr(server.builder_app, "ldraw_parts", lambda: {})
+    assert app.api_home()["earlier"] is False
+    h = app.api_home_earlier({})
+    assert h["found"] == {"projects": 1, "parts": 2, "problem": ""} and h["earlier"] is True
+    assert [os.path.basename(c["folder"]) for c in h["sets"]] == ["shown", "forgotten"]
+    assert {i["name"]: i["state"] for i in h["singles"]["items"]} == {"Minifig Torso with Lion": "done", "Tile with Log": "done"}
+    p = project.singles()
+    torso = next(it for it in p.items if it["name"].startswith("Minifig"))
+    assert torso["textures"] == sorted(TORSO) and p.export_path(torso) == str(out / "my torso.dat")
+    # nothing twice, and one taken off the list stays off
+    p.remove([torso["key"]])
+    assert app.api_home_earlier({})["found"] == {"projects": 0, "parts": 0, "problem": ""}
+    # asked for by folder, a project taken off the list comes back too
+    assert app.api_home_earlier({"folder": str(home / "old")})["found"]["projects"] == 1
+    # settings of its own change nothing until it is saved again; the old file is kept then
+    key = p.items[0]["key"]
+    p.update(key, settings={"colors": 3})
+    assert p.state(p.item(key)) == "done"
+    copy = server.App._keep_earlier(str(out / "my torso.dat"))
+    assert open(copy).read().startswith("0 Minifig Torso") and (out / "earlier" / "s" / "my torsos01.dat").exists()
+    p.mark_exported(key, str(out / "98138p1001491.dat"), {"colors": 3})
+    assert "linked" not in p.item(key)["export"]
+
+
+def test_single_parts_and_projects_have_a_folder_each(home):
+    cfg = project.config
+    assert (cfg.get("out_dir"), cfg.projects_dir()) == (str(home / "Single parts"), str(home / "projects"))
+    p = project.singles(create=True)
+    assert p.folder == p.parts_dir == str(home / "Single parts")
+    key = p.add_textures(TORSO)[0]
+    dat = home / "Single parts" / "a.dat"
+    dat.write_text("0 a")
+    p.mark_exported(key, str(dat), {})
+    project.remember(p.folder)
+    # another folder in Settings: the list goes along, the saved part stays and is still found
+    cfg.save({"out_dir": str(home / "mine")})
+    q = project.singles()
+    assert q.folder == str(home / "mine") == project.last() and q.state(q.item(key)) == "done"
+    assert dat.exists() and not (home / "Single parts" / project.FILE).exists()
+    # a project's own folder is not taken over
+    Project.open(str(home / "proj"), create=True)
+    cfg.save({"out_dir": str(home / "proj")})
+    assert project.singles().folder == str(home / "proj" / "Single parts")
+    assert Project.open(str(home / "proj")).kind == "project"
+
+
+def test_earlier_work_waits_for_a_save_folder_that_is_away(home, monkeypatch):
+    """The parts folder is on a drive that isn't connected: projects are listed, and parts are looked for again."""
+    from tex2ldraw.ui import server
+    (home / "a.dat").write_text("0 Minifig Torso with Lion\n0 // Front pattern from " + TORSO[0] + "\n")
+    Project.open(str(home / "projects" / "p"), create=True)
+    (home / "drive").write_text("not a folder")  # so nothing can be made in it
+    project.config.save({"out_dir": str(home / "drive" / "parts")})
+    app = server.App.__new__(server.App)
+    app.project, app._cards, app._color_by_name, app._files, app._dirs = None, {}, {}, TORSO, {f: "x" for f in TORSO}
+    app._part_label = lambda d: d or ""
+    app._item_design = lambda it: it["design"]
+    monkeypatch.setattr(server.builder_app, "ldraw_parts", lambda: {})
+    h = app.api_home_earlier({})
+    assert h["found"]["projects"] == 1 and "can't be used" in h["found"]["problem"] and h["earlier"] is False
+    (home / "drive").unlink()  # connected
+    (home / "drive" / "parts").mkdir(parents=True)
+    h = app.api_home_earlier({})
+    assert h["found"] == {"projects": 0, "parts": 1, "problem": ""} and h["earlier"] is True

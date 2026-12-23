@@ -117,6 +117,7 @@ class App:
         threading.Thread(target=plain_parts, daemon=True).start()
         self.project: project.Project | None = None
         self._cards: dict = {}  # project folder -> what its card on the home page shows (_card)
+        project.singles()  # their list moves along when Settings names another folder
         if project.last():  # reopen the project left open last time
             try:
                 self.project = project.Project.open(project.last())
@@ -893,6 +894,9 @@ class App:
     def api_save_settings(self, body):
         config.save(body.get("settings", {}))
         self.reload()
+        one = project.singles()
+        if one and self.project and self.project.kind == "singles":
+            self.project = one
         return self.api_settings()
 
     @staticmethod
@@ -1305,7 +1309,46 @@ class App:
     def api_home(self, _q=None):
         one = project.singles()
         return {"singles": self._card(one.folder) if one else None,
-                "sets": [c for c in map(self._card, project.listed()) if c], "textures": len(self._files)}
+                "sets": [c for c in map(self._card, project.listed()) if c], "textures": len(self._files),
+                "earlier": project.looked_for_earlier()}
+
+    def api_home_earlier(self, body):
+        """Put work from before the home page on it: projects not listed, and .dat files saved without
+        a project, as single parts. Once by itself (where projects and parts were kept), or from
+        {folder}. Files stay where they are. Returns the home page with found: {projects, parts}."""
+        from .. import earlier
+        folder = str(body.get("folder") or "")
+        known = project.known()
+        if folder:
+            where, saved = [folder], [folder]
+        else:
+            out = config.get("out_dir") or ""
+            where = [os.path.dirname(p) for p in known] + [self.prefs().get("tex2ldraw.projectsDir", ""), config.projects_dir(), config.work_dir(), out]
+            saved = [config.work_dir(), out]  # parts were saved right in the work folder up to 0.34.0
+        where = [w for w in dict.fromkeys(where) if w and os.path.isdir(w)]
+        if folder:  # asked for: also one taken off the list
+            known = project.listed() + [p for p in known if project.is_singles(p)]
+        new = [p for p in earlier.projects(where) if not any(project._same(p, k) for k in known)
+               and not project.is_singles(p)]
+        for p in new:
+            project.relist(p, len(project.listed()))
+        have = {it["key"] for f in project.listed() for it in (self._card(f) or {"items": []})["items"]
+                if it["state"] != "todo"}  # saved in a project already
+        found = {}
+        for w in saved:
+            if w and os.path.isdir(w):
+                found.update({k: f for k, f in earlier.parts(w, self._files).items() if k not in have})
+        keys, problem = [], ""
+        try:
+            keys = self._project(project.singles(create=True).folder).link(found) if found else []
+        except project.Unreachable as e:  # the projects are on the list; the parts are looked for again next time
+            problem = str(e)
+        # a save folder that isn't there now may be on a drive that isn't connected: looked in next time
+        out = config.get("out_dir")
+        away = os.path.normpath(out) != os.path.normpath(config.defaults()["out_dir"]) and not os.path.isdir(out)
+        if not folder and not problem and not away:
+            project.looked_for_earlier(done=True)
+        return {**self.api_home(), "found": {"projects": len(new), "parts": len(keys), "problem": problem}}
 
     def _open(self, p: project.Project) -> dict:
         self.project = p
@@ -1317,20 +1360,26 @@ class App:
         return self._open(self._project(project.singles(create=True).folder))
 
     def api_home_set(self, body):
-        """Add a set ({sku, parent?}): its own project with the list of every printed part it has, opened.
+        """Add a set ({sku}): its own project with the list of every printed part it has, opened.
         A set added before is that project again, with the work done in it. No question where it goes:
-        parent when it is there (the folder projects were made in before), else projects_dir."""
+        a new one is always under projects_dir."""
         sku = str(body.get("sku") or "").strip()
         listing = self._set_listing(sku)
         folder = project.find_set(sku)
         if not folder:
             name = f"{sku} {builder_app.catalog().sets.get(sku, {}).get('name', '')}".strip()
-            parent = str(body.get("parent") or "")
-            folder = project.free_folder(parent if os.path.isdir(parent) else config.projects_dir(), name)
+            folder = project.free_folder(config.projects_dir(), name)
             project.Project.open(folder, create=True, name=name)
         p = self._project(folder)
         p.set_listing(sku, listing)
         return self._open(p)
+
+    def api_home_new(self, body):
+        """Make a project of one's own ({name}) in the projects folder, opened."""
+        name = str(body.get("name") or "").strip()
+        if not name:
+            raise ValueError("Give the project a name")
+        return self._open(project.Project.open(project.free_folder(config.projects_dir(), name), create=True, name=name))
 
     @staticmethod
     def _set_listing(sku: str) -> list[dict]:
@@ -3397,8 +3446,9 @@ class App:
         out_dir = self._project().parts_dir if key else body.get("out_dir") or self.out_dir
         os.makedirs(out_dir, exist_ok=True)
         out = os.path.join(out_dir, name)
+        kept = self._keep_earlier(out) if key and (self.project.item(key).get("export") or {}).get("linked") else None
         self._write_dat(out, text)
-        r = {"path": os.path.abspath(out), "faces": n, "outside": body.get("_outside", 0), "mirror": body.get("_mirror")}
+        r = {"kept": kept, "path": os.path.abspath(out), "faces": n, "outside": body.get("_outside", 0), "mirror": body.get("_mirror")}
         pics, also = [x for x in also if "data" in x], [x for x in also if "text" in x]
         if also:  # the symmetric half, in the s folder beside the part
             symmetry.write_files(out_dir, [(x["name"], x["text"]) for x in also])
@@ -3424,6 +3474,24 @@ class App:
             it = self.project.mark_exported(key, out, body.get("settings"))
             r.update(item=self._item_view(it), counts=self.project.counts())
         return r
+
+    @staticmethod
+    def _keep_earlier(out: str) -> str | None:
+        """A part saved before its settings were kept can't be made again as it was: its file and the
+        halves it uses are copied to the "earlier" folder beside it before a new save replaces them."""
+        import shutil
+        if not os.path.isfile(out):
+            return None
+        folder, stem = os.path.dirname(out), os.path.splitext(os.path.basename(out))[0]
+        copy = os.path.join(folder, "earlier", os.path.basename(out))
+        half = re.compile(re.escape(stem) + r"s\d+\.dat$", re.I)
+        subs = os.path.join(folder, "s")
+        files = [(out, copy)] + [(os.path.join(subs, f), os.path.join(folder, "earlier", "s", f))
+                                 for f in (os.listdir(subs) if os.path.isdir(subs) else []) if half.match(f)]
+        for a, b in files:
+            os.makedirs(os.path.dirname(b), exist_ok=True)
+            shutil.copy2(a, b)
+        return copy
 
     @staticmethod
     def _flat_view(text: str, n: int, slot: assembly.Slot | None = None, extra_dirs: tuple[str, ...] = ()) -> dict:
@@ -3611,11 +3679,11 @@ class App:
                         "uvs": np.round(uvs, 5).ravel().tolist(), "texture": tex,
                         **({"color": regions[k]} if k in regions else {})})
         if aligned:
-            studs = _missing_studs(stem, part, root, tuple(sorted(pose.items())))
+            studs = _missing_studs(stem, plain_name, root, tuple(sorted(pose.items())))
             if len(studs):
                 out.append({"name": "Studs (from LDraw)", "tris": np.round(move(studs), 3).ravel().tolist(),
                             "uvs": [0.0] * (len(studs) * 6), "texture": None})
-                label += f", {part}.dat studs added"
+                label += f", {plain_name}.dat studs added"
         return {"available": True, "label": label, "objects": out, "placed": placed}
 
 
@@ -3779,7 +3847,7 @@ def make_handler(app: App):
                      "/api/project/remove": app.api_project_remove, "/api/project/refetch": app.api_project_refetch,
                      "/api/project/restore": app.api_project_restore, "/api/home/singles": app.api_home_singles,
                      "/api/home/set": app.api_home_set, "/api/home/unlist": app.api_home_unlist,
-                     "/api/home/relist": app.api_home_relist,
+                     "/api/home/relist": app.api_home_relist, "/api/home/earlier": app.api_home_earlier, "/api/home/new": app.api_home_new,
                      "/api/builder/ldraw": app.api_builder_ldraw, "/api/builder/model": app.api_builder_model,
                      "/api/rebrickable/key": app.api_rebrickable_key,
                      "/api/rebrickable/disconnect": app.api_rebrickable_disconnect,

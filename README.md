@@ -205,8 +205,11 @@ list) asks for:
   zip's), or as `ldrawunf.zip` next to `complete.zip` or in the library
   folder. Official files always win over unofficial ones of the same name;
   written patterns only ever use official primitives.
-- **Save .dat files to**: where Save writes single parts. A set's or project's
-  parts are always saved to its own `parts` folder;
+- **Single parts folder**: where Save writes single parts
+  (`Documents/tex2ldraw/Single parts`).
+- **Projects folder**: where every set and project you add gets its own folder,
+  with its parts in `parts` (`Documents/tex2ldraw/projects`). Those you have
+  already stay where they are;
   the Save box shows which folder a part goes to, with **Open** to show it.
 - **Rebrickable** (optional): which LDraw part a LEGO part is. Parts fitted on
   first use go to the LDraw parts Rebrickable lists for the design (its
@@ -435,9 +438,9 @@ next one to make. The search above finds a set or a part on any of them.
 
 Each part remembers its colours, placement, part and file name as you work. A
 part marked **!** was changed since it was saved, or its `.dat` or textures are
-gone. Single parts are saved to the folder in Settings, a set's parts to the
-`parts/` folder of the set's own folder, in `Documents/tex2ldraw/projects`
-(`TEX2LDRAW_PROJECTS` overrides it) or beside the projects you made before.
+gone. Work is kept in two folders in `Documents/tex2ldraw`, which **Settings**
+can change: `Single parts` has the single parts, and `projects` has a folder for
+each set or project, with its saved parts in `parts/`.
 
 A set is a project, and you can make projects of your own: **⋯** beside **Add
 set** has **New project…** and **Open a project folder…**. A project is a folder
@@ -446,6 +449,14 @@ one mould, i.e. one `.dat`), the settings last used on each, where each was
 saved and, for a set, every printed part it has. Textures and OBJs stay where
 they are; the project only names them. The projects on Home are listed in
 `projects.json` next to the settings.
+
+**Coming from 0.34.0 or older**: the first start looks for your earlier work and
+puts it on Home. That is every project folder where you kept projects before, and
+the `.dat` files you saved without one, which go under **Single parts**. Nothing is
+moved. For work kept elsewhere, use **⋯ → Find earlier work…** beside **Add set**
+and pick the folder. The old app didn't keep the settings of a part saved without
+a project, so such a part opens with new ones; saving it again keeps the
+old file (in an `earlier` folder, when the new one takes its place).
 
 ### Shared base: many prints of a part LDraw lacks
 

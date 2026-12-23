@@ -77,6 +77,8 @@ label.row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
 .dots:hover, .dots.on { background: var(--line); color: var(--text); }
 .hrow { display: flex; align-items: center; gap: 6px; } .hrow > .grow { flex: 1; min-width: 0; }
 .hrow b.h { font-size: 14px; }
+#oneCard[data-open] { cursor: pointer; }
+#oneCard[data-open]:hover { background: color-mix(in srgb, var(--accent) 26%, var(--panel)); }
 #oneCard { border: 2px solid var(--accent); background: var(--accent-weak); border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; }
 #oneCard .open { border: 0; background: none; padding: 0; text-align: left; flex: 1; min-width: 0; }
 #oneCard .open b { font-size: 14px; } #oneCard .open .sub { font-size: 12px; color: var(--muted); }
@@ -1224,9 +1226,12 @@ body.review #views, body.review #textView { display: none !important; }
       <div class="fld"><b>LDD parts database</b> <span class="muted">(Lego Digital Designer's db folder; optional)</span>
         <div class="row2"><input type="text" id="setLdd"><button type="button" data-browse="setLdd">Browse…</button></div>
         <div class="st" id="stLdd"></div></div>
-      <div class="fld"><b>Save .dat files to</b>
+      <div class="fld"><b>Single parts folder</b>
         <div class="row2"><input type="text" id="setOut"><button type="button" data-browse="setOut">Browse…</button></div>
-        <div class="hint">For single parts. A set's parts are saved to the set's own <i>parts</i> folder.</div>
+        <div class="hint">Your single parts are saved here.</div></div>
+      <div class="fld"><b>Projects folder</b>
+        <div class="row2"><input type="text" id="setProjects"><button type="button" data-browse="setProjects">Browse…</button></div>
+        <div class="hint">Every set and project you add gets its own folder here, with its parts in <i>parts</i>. Those you have already stay where they are.</div>
         <div class="hint" id="setOutProj" style="display:none"></div></div>
       <div class="fld"><b>Rebrickable</b> <span class="muted">(optional: LDraw part numbers and names for fitted parts)</span>
         <div id="rbConnect">
@@ -1327,6 +1332,15 @@ body.review #views, body.review #textView { display: none !important; }
     </div>
     <div class="ft"><span class="muted" id="phMsg" role="status" style="margin-right:auto"></span>
       <button type="button" id="phBack" style="display:none">Back</button><button value="cancel">Cancel</button><button class="primary" type="button" id="phNext" disabled>Straighten</button></div>
+  </form>
+</dialog>
+
+<dialog id="newDlg">
+  <form method="dialog">
+    <div class="hd">New project</div>
+    <div class="bd"><div class="fld"><b>Name</b><input type="text" id="newName" required autocomplete="off" style="width:100%"></div>
+      <div class="hint">It gets its own folder in the projects folder.</div><div class="st bad" id="newMsg"></div></div>
+    <div class="ft"><button value="cancel" formnovalidate>Cancel</button><button class="primary" value="ok">Make project</button></div>
   </form>
 </dialog>
 
@@ -1582,7 +1596,9 @@ const SIDE = () => ({ image: S.image, remap: S.remap, split: S.split, drop: S.dr
 const FRESH = (image, place = NOPLACE()) => ({ image, remap: {}, split: [], drop: [], place, vectors: null, lastVectors: null, symFix: [],
                                                colorsAuto: true, unroll: null, vecAlt: null });
 function loadSide(s) {
-  S.image = s.image; S.remap = s.remap || {}; S.split = s.split || []; S.drop = s.drop || [];
+  const none = !S.image;
+  S.image = s.image; if (none) showStage();  // the hint gives way to the part
+  S.remap = s.remap || {}; S.split = s.split || []; S.drop = s.drop || [];
   S.place = s.place || NOPLACE(); S.vectors = s.vectors || null; S.lastVectors = s.lastVectors || null;
   S.symFix = s.symFix || [];
   S.unroll = s.unroll || null; S.vecAlt = s.vecAlt || null;
@@ -2784,7 +2800,7 @@ function render() {
   $("fadeRow").style.display = S.view === "overlay" || S.view === "vectors" || (show3d() && $("view3d").className === "m-overlay") ? "flex" : "none";
   vecUi();
   $("vecMirrorPart").style.display = curved() && !flatKind(currentPart().kind) && currentPart().mirror ? "" : "none";
-  if (!S.image) { v.innerHTML = '<div class="muted">Pick a texture on the left.</div>'; return; }
+  if (!S.image) { v.innerHTML = '<div class="muted">Pick a part on the left.</div>'; return; }
   const img = new Image(); viewSrc((u) => { img.src = u; });
   if (eyedrop) img.onclick = (e) => pickFromImage(img, e);
   const d = S.data;
@@ -2823,15 +2839,19 @@ $("viewSeg").onclick = (e) => {
   S.vec3d = b.dataset.v === "vec3d";  // Vectors + 3D: S.view is "vectors", and the 3D view shows too
   S.view = S.vec3d ? "vectors" : b.dataset.v;
   document.querySelectorAll("#viewSeg button").forEach((x) => x.classList.toggle("on", x === b));
-  const is3d = S.view === "3d", isText = S.view === "text";
-  $("views").style.display = is3d || isText ? "none" : "";
-  $("view3d").style.display = show3d() ? "grid" : "none";
-  $("stage").classList.toggle("vec3d", !!S.vec3d);
-  $("textView").style.display = isText ? "flex" : "none";
+  showStage();
   render();
   if (show3d()) preview3d(); else if (V.ready) layout3d();
-  if (isText) loadText();
+  if (S.view === "text") loadText();
 };
+// What the stage shows for the view picked. With no part open that is the hint to pick one, in 3D and Text too.
+function showStage() {
+  const none = !S.image && !PLAIN.on && !REV.on, is3d = S.view === "3d", isText = S.view === "text";
+  $("views").style.display = (is3d || isText) && !none ? "none" : "";
+  $("view3d").style.display = show3d() && !none ? "grid" : "none";
+  $("stage").classList.toggle("vec3d", !!S.vec3d && !none);
+  $("textView").style.display = isText && !none ? "flex" : "none";
+}
 $("projection").onchange = () => schedule(0);
 $("primSeg").onchange = () => schedule(0);
 $("triangulation").onchange = () => schedule(0);
@@ -8616,7 +8636,7 @@ for (const d of document.querySelectorAll("dialog")) {
 }
 
 /* ---------- settings ---------- */
-const SET = { setLdraw: "ldraw_dir", setUnofficial: "unofficial_dir", setLdd: "ldd_dir", setOut: "out_dir" };
+const SET = { setLdraw: "ldraw_dir", setUnofficial: "unofficial_dir", setLdd: "ldd_dir", setOut: "out_dir", setProjects: "projects_dir" };
 function showChecks(j) {
   const c = j.check, st = (id, ok, msg) => { $(id).textContent = msg; $(id).className = "st " + (ok ? "ok" : "bad"); };
   st("stLdraw", c.ldraw_ok, c.ldraw_msg);
@@ -8672,7 +8692,7 @@ async function openSettings(msg) {
   for (const [id, k] of Object.entries(SET)) $(id).value = j.settings[k] || "";
   showChecks(j); $("setMsg").textContent = msg || "";
   $("setAutoUpd").checked = j.settings.auto_update === "on";
-  $("setOutProj").style.display = P.data ? "" : "none";
+  $("setOutProj").style.display = P.data && P.data.kind !== "singles" ? "" : "none";
   $("setOutProj").textContent = P.data ? `Open project ${P.data.name}: its parts go to ${P.data.parts_dir}` : "";
   refreshRb().catch(() => {});
   if (!$("settings").open) $("settings").showModal();
@@ -9088,7 +9108,6 @@ B.filter = { ...BDEFAULT };
 try {
   const saved = JSON.parse(store.getItem("tex2ldraw.builderFilters") || "null");
   if (saved) Object.assign(B.filter, saved);
-  else if (store.getItem("tex2ldraw.builderStickers") === "1") B.filter.sticker = "all";  // the old checkbox
 } catch (e) {}
 const bFilters = () => B.mode === "parts" ? PFILTERS : BFILTERS;
 // One dropdown per filter, marked when it isn't the default, and Reset when any is not.
@@ -9185,6 +9204,7 @@ function builderSel() {
 function openAdd(mode, dest = null, q = "") {
   B.dest = mode === "parts" ? dest : null;
   $("bMsg").textContent = "";
+  B.filter.sticker = BDEFAULT.sticker;  // parts and stickers each time, whatever was picked last
   builderSwitch(mode);
   if (q) $("bSearch").value = q;
   if (mode === "sets" && B.sku) builderParts(B.sku);  // what was added since
@@ -9282,7 +9302,7 @@ $("progCancel").onclick = async () => {
 };
 $("progress").addEventListener("cancel", (e) => { e.preventDefault(); $("progCancel").click(); });  // Esc stops, it does not hide
 // Fetch into the open project and show it there: one opened with openDest or /api/home/set.
-async function builderFetch(req, what) {
+async function builderFetch(req, what, open = true) {
   $("bMsg").textContent = `Downloading and converting ${what}…`;
   const j = await runFetch({ ...req, overwrite: $("bOverwrite").checked, studs: $("bStuds").checked }, what);
   if (j.cancelled) $("err").textContent = `Fetch stopped: ${j.results.length} parts fetched before Cancel.`;
@@ -9292,35 +9312,45 @@ async function builderFetch(req, what) {
   $("bMsg").textContent = `${objs} OBJ, ${tex} textures` + (errs.length ? ` (${errs.length} failed: ${errs[0]})` : "")
     + (j.cancelled ? ", stopped by Cancel" : "") + ` in ${j.folder}`;
   loadList();
-  if (j.keys.length) await showFetched(j);
+  if (j.keys.length) await showFetched(j, open);
   if (errs.length) $("err").textContent = `Builder app: ${errs.length} failed: ${errs[0]}`;
   return j;
 }
-// What was just added, on its page, with the first of it opened.
-async function showFetched(j) {
+// What was just added, on its page. open: one part was asked for, so it opens; after a set or several
+// parts nothing does, and the user picks.
+async function showFetched(j, open) {
   for (const id of ["builder", "ldd"]) if ($(id).open) $(id).close();
   await loadProject(); showPage(P.data);
   loadHome();
+  if (!open) return closePart();
   const key = j.added[0] || j.keys.find((k) => P.data.items.some((x) => x.key === k));
   if (key) await openItem(key);
+}
+// Nothing open: the view of an app just started, not a part of what was open before.
+function closePart() {
+  if (S.pkey) return;  // a part of the project shown is open: it stays
+  clearTimeout(S.timer);
+  if (S.pending) { S.pending = false; busyOff(); }
+  S.seq++;  // a conversion still running is not shown
+  S.image = null; S.data = null; S.sides = {}; S.side = null;
+  showStage(); render(); updateSaveBox(); showRbPart();
 }
 async function addParts(keys) {
   $("bFetch").disabled = true;
   try {
     await openDest(B.dest);
-    await builderFetch({ indexed: true, keys }, keys.length === 1 ? "the part" : `${keys.length} parts`);
+    await builderFetch({ indexed: true, keys }, keys.length === 1 ? "the part" : `${keys.length} parts`, keys.length === 1);
   } catch (e) { $("bMsg").textContent = e.message; }
   builderSel();
 }
 async function addSet(sku, keys) {
   $("bFetch").disabled = true;
-  let parent = ""; try { parent = store.getItem("tex2ldraw.projectsDir") || ""; } catch (e) {}  // where projects were made before
   try {
     busyOn("Adding the set…");
-    try { flushItemSave(); await P.saving; showProject(await api("/api/home/set", { sku, parent })); }
+    try { flushItemSave(); await P.saving; showProject(await api("/api/home/set", { sku })); }
     finally { busyOff(); }
-    if (keys.length) await builderFetch({ sku, keys }, `${keys.length} part${keys.length === 1 ? "" : "s"} of set ${sku}`);
-    if ($("builder").open) { $("builder").close(); showPage(P.data); }  // nothing to fetch, or none came: the set is on the list
+    if (keys.length) await builderFetch({ sku, keys }, `${keys.length} part${keys.length === 1 ? "" : "s"} of set ${sku}`, false);
+    if ($("builder").open) { $("builder").close(); showPage(P.data); closePart(); }  // nothing to fetch, or none came: the set is on the list
   } catch (e) { $("bMsg").textContent = e.message; }
   builderSel();
 }
@@ -9451,7 +9481,7 @@ $("lImport").onclick = async () => {
       + (errs.length ? ` (${errs.length} failed: ${errs[0]})` : "");
     loadList();
     await lddDecos(L.design);
-    if (j.keys.length) await showFetched(j);
+    if (j.keys.length) await showFetched(j, decos.length === 1);
   } catch (e) { $("lMsg").textContent = e.message; }
   lddSel();
 };
@@ -9576,7 +9606,7 @@ function renderHome() {
   const one = h.singles, items = one ? ownPics(one.items) : [], n = tally(items);
   const order = { missing: 0, saved: 1, ldraw: 2, skipped: 3 };
   const four = items.slice().reverse().sort((a, b) => order[groupOf(a)] - order[groupOf(b)]).slice(0, 4);
-  box.innerHTML = `<div id="oneCard"><div class="hrow"><button type="button" class="open" data-open="${one ? esc(one.folder) : ""}" ${one ? "" : "disabled"}><b>Single parts${one ? " ›" : ""}</b>
+  box.innerHTML = `<div id="oneCard"${one ? ` data-open="${esc(one.folder)}"` : ""}><div class="hrow"><button type="button" class="open" data-open="${one ? esc(one.folder) : ""}" ${one ? "" : "disabled"}><b>Single parts${one ? " ›" : ""}</b>
         <div class="sub">${items.length ? [n.missing && `${n.missing} missing`, n.saved && `${n.saved} saved`, n.ldraw && `${n.ldraw} in LDraw`].filter(Boolean).join(", ") : "For one print, without a set"}</div></button>
       <button type="button" class="small" data-add="part">+ Add part</button></div>
       ${four.length ? `<div class="four">${four.map((it) => partCell(it, one.folder, { name: false, menu: false })).join("")}</div>` : ""}</div>
@@ -9687,7 +9717,8 @@ const reveal = (path) => api("/api/open-folder", { path }).catch((e) => { $("err
 const KEEP = "Files stay on your computer";
 function panelMenu(btn, cell, open) {
   const what = btn.dataset.menu;
-  if (what === "sets") return popMenu(btn, [["New project…", () => projectNew(), "A list of your own, in a folder you pick"], ["Open a project folder…", () => projectOpen()]]);
+  if (what === "sets") return popMenu(btn, [["New project…", () => projectNew(), "A list of your own"], ["Open a project folder…", () => projectOpen()],
+    ["Find earlier work…", () => findEarlier(true), "Projects and saved .dat files in a folder you pick"]]);
   if (what === "part") {
     const p = H.page, it = allOf(p).find((x) => x.key === cell.dataset.key); if (!it) return;
     const file = it.export && it.state !== "missing" ? (/^([\/\\]|[A-Za-z]:)/.test(it.export.file) ? "" : p.folder + "/") + it.export.file : "";
@@ -9703,6 +9734,28 @@ function panelMenu(btn, cell, open) {
     ...(c.kind === "singles" ? [] : [["Add another part…", () => openAdd("parts", folder)]]),
     [c.kind === "set" ? "Show set folder" : "Show project folder", () => reveal(folder)],
     ...(c.kind === "singles" ? [] : [null, ["Remove from list", () => removeSet(c), KEEP]])]);
+}
+// Work from before this page: looked for once by itself, or in a folder the user picks. Nothing is moved.
+async function findEarlier(ask) {
+  const folder = ask ? await pickFolder("Folder with your projects or saved parts") : "";
+  if (ask && !folder) return;
+  try {
+    if (ask) busyOn("Looking for your work…");
+    H.home = await api("/api/home/earlier", { folder });
+    const f = H.home.found, n = (k, one, many) => k ? `${k} ${k === 1 ? one : many}` : "";
+    if (f.parts && P.data && P.data.kind === "singles") await loadProject();
+    renderProject();
+    const what = [n(f.projects, "project", "projects"), n(f.parts, "saved part", "saved parts")].filter(Boolean).join(" and ");
+    if (what || ask) noteBar(what ? `Found ${what}` : "Nothing new found",
+      what ? `Now on your list${f.parts ? "; the saved parts are in Single parts" : ""}. The files are where they were.` : "It has no projects or saved prints that are not on your list.");
+    if (f.problem) $("err").textContent = f.problem;
+  } catch (e) { $("err").textContent = e.message; }
+  finally { if (ask) busyOff(); }
+}
+function noteBar(title, text) {
+  const b = $("hUndo"); b.classList.add("on");
+  b.innerHTML = `<div class="grow"><b>${esc(title)}</b><br>${esc(text)}</div><button type="button" class="linkish">OK</button>`;
+  b.querySelector("button").onclick = () => undoBar(null);
 }
 // Off the list, with a way back; no file is deleted. Undo stays until something else is shown.
 function undoBar(name, undo) {
@@ -9811,6 +9864,10 @@ async function openItem(key, folder) {
   if (it.settings) applySettings(upgradeSettings(it, it.settings));
   showRbPart();
   $("saved").textContent = "";
+  if (it.export && it.export.linked) {
+    if (!it.settings) { $("name").value = it.export.file.split(/[\\/]/).pop(); if (it.export.title) $("title").value = it.export.title; }
+    $("saved").innerHTML = '<div class="hint">You saved this part before its settings were kept, so the settings here are new ones. The old file is kept when you save again.</div>';
+  }
   document.querySelectorAll(".pitem, .pcell").forEach((d) => d.classList.toggle("sel", d.dataset.key === key && d.dataset.folder === P.data.folder));
   updateSaveBox();
 }
@@ -9948,7 +10005,7 @@ function updateSaveBox() {
   $("outDir").disabled = inProject;
   if (inProject) $("outDir").value = P.data.parts_dir;
   $("projHint").style.display = "";
-  $("projHint").textContent = inProject ? `Saved to the parts folder of ${P.data.name}.` : "Set in Settings > Save .dat files to. A set's parts go to the set's own folder instead.";
+  $("projHint").textContent = inProject ? `Saved to the parts folder of ${P.data.name}.` : "The single parts folder in Settings. A set's parts go to the set's own folder instead.";
   $("outDir").title = inProject ? "The set's or project's parts folder: its parts are always saved here" : "";
   $("addToProject").textContent = `Add to ${destName(keepDest())}`;
   $("addToProject").style.display = !listed && S.image && !S.image.startsWith("upload:") ? "" : "none";
@@ -9973,18 +10030,24 @@ async function pickFolder(title, start) {
   if (j.error) return prompt(`${title} (type the path):`) || null;  // no folder dialog here
   return j.path;
 }
-async function projectNew(title = "Folder for the new project (pick an empty one, or make one)") {
-  const path = await pickFolder(title);
-  if (!path) return false;
-  flushItemSave();  // the open part's last change goes to its own project, before the switch
-  try { showProject(await api("/api/project/open", { path, create: true })); showPage(P.data); loadHome(); return true; }
-  catch (e) { $("err").textContent = e.message; return false; }
+function projectNew() {
+  $("newName").value = ""; $("newMsg").textContent = "";
+  $("newDlg").showModal(); $("newName").focus();
 }
+$("newDlg").querySelector("form").onsubmit = async (e) => {
+  if (e.submitter && e.submitter.value === "cancel") return;
+  e.preventDefault();
+  try {
+    flushItemSave(); await P.saving;  // the open part's last change goes to its own project, before the switch
+    showProject(await api("/api/home/new", { name: $("newName").value }));
+    $("newDlg").close(); showPage(P.data); closePart(); loadHome();
+  } catch (err) { $("newMsg").textContent = err.message; }
+};
 async function projectOpen(path) {
   path = path || await pickFolder("Open a project folder");
   if (!path) return;
   flushItemSave();
-  try { showProject(await api("/api/project/open", { path })); showPage(P.data); loadHome(); }
+  try { showProject(await api("/api/project/open", { path })); showPage(P.data); closePart(); loadHome(); }
   catch (e) { $("err").textContent = e.message; }
 }
 /* ---------- boot ---------- */
@@ -10947,6 +11010,7 @@ async function boot() {
   await loadProject();
   if (H.view === "page") { if (P.data) showPage(P.data); else setTab("home"); }
   await loadHome(); renderProject(); updateSaveBox();
+  if (H.home && !H.home.earlier) findEarlier();
   try { setMode(window.START || store.getItem("tex2ldraw.mode") || "prints"); } catch (e) { console.error(e); }  // START: --review
   if (window.SEARCH) searchFor(window.SEARCH);  // --search: started by LDraw Part Studio
   setInterval(pollInbox, 1500);
