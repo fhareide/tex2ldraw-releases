@@ -118,6 +118,7 @@ class App:
         self.project: project.Project | None = None
         self._cards: dict = {}  # project folder -> what its card on the home page shows (_card)
         project.singles()  # their list moves along when Settings names another folder
+        self.moved = project.move_saved()  # said on the home page
         if project.last():  # reopen the project left open last time
             try:
                 self.project = project.Project.open(project.last())
@@ -1310,7 +1311,7 @@ class App:
         one = project.singles()
         return {"singles": self._card(one.folder) if one else None,
                 "sets": [c for c in map(self._card, project.listed()) if c], "textures": len(self._files),
-                "earlier": project.looked_for_earlier()}
+                "moved": getattr(self, "moved", 0), "earlier": project.looked_for_earlier()}
 
     def api_home_earlier(self, body):
         """Put work from before the home page on it: projects not listed, and .dat files saved without
@@ -2693,7 +2694,7 @@ class App:
         if not name.lower().endswith(".dat"):
             name += ".dat"
         if sub_groups:
-            out_dir = self._project().parts_dir if body.get("project_key") else body.get("out_dir") or self.out_dir
+            out_dir = self._save_dir(body)
             text, n, half = symmetry.part_files(sub_groups, groups, base, name=name, header=self._header(body, part),
                                                 out_dir=out_dir,
                                                 title=default_title, cond_lines=body.get("cond_lines", False) and bool(
@@ -3439,11 +3440,16 @@ class App:
         config.save({k: body.get(k) for k in keys if k in body})
         return {k: config.get(k) for k in keys}
 
+    def _save_dir(self, body) -> str:
+        """A project's parts are saved in its parts folder; a single part where the Save box says."""
+        if body.get("project_key") and self._project().kind != "singles":
+            return self.project.parts_dir
+        return body.get("out_dir") or self.out_dir
+
     def api_save(self, body):
         name, text, n, also = self._built(body)
         key = body.get("project_key")
-        # a project's parts are saved in its parts folder
-        out_dir = self._project().parts_dir if key else body.get("out_dir") or self.out_dir
+        out_dir = self._save_dir(body)
         os.makedirs(out_dir, exist_ok=True)
         out = os.path.join(out_dir, name)
         kept = self._keep_earlier(out) if key and (self.project.item(key).get("export") or {}).get("linked") else None

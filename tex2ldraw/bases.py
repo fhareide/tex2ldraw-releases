@@ -63,7 +63,7 @@ def load(stem: str | None) -> dict | None:
 
 def missing(stem: str) -> bool:
     """Whether a mould still needs its base made: it has none, or one made on its own came out
-    empty (before 0.34.1 atlas padding could do that), which saves every print with no faces."""
+    empty (before 0.35.0 atlas padding could do that), which saves every print with no faces."""
     data = load(stem)
     return not data or bool(data.get("auto")) and not data.get("padding") and not any(p >= 0 for ids in data["patch"].values() for p in ids)
 

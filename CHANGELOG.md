@@ -4,18 +4,23 @@ Each release's section is its release note: the release workflow puts the sectio
 for the version in `pyproject.toml` on the Releases page, and stops when there is none. Write it for the people
 downloading the app.
 
-## 0.34.1
+## 0.35.0
 
 A clearer left panel, and fixes for the first issues reported on 0.34.0.
+
+**Updating from 0.34.0 or older:**
+
+- **Update now** and **Download** in those versions can't fetch this one, as the project has moved to a new address. Download it from this page once; later updates work from the app again.
+- Parts you saved in the default folder, `Documents/tex2ldraw`, move to `Documents/tex2ldraw/Single parts` at the first start. If another program, such as LDraw Part Studio, reads parts from the old folder, point it at the new one.
 
 - New: the left panel starts with a home page. **Single parts** is always at the top, with every set you added as a card below it. A set's page shows its parts as pictures: missing, saved by you, and in LDraw already. Your projects are cards there too; their folders are unchanged.
 - New: **+ Add set** finds a set, ticks the printed parts LDraw lacks and adds it, with no project to make first. No part opens until you pick one. Its parts and its stickers are always both shown. **+ Add part** adds one part to Single parts. Photos, your own images and Lego Digital Designer are in the same window.
 - New: **⋯ > Remove from list** takes a set or part you are done with off the list, with **Undo**. No file is deleted, and adding it again brings its settings back.
 - New: single parts and projects each have a folder of their own, `Single parts` and `projects` in `Documents/tex2ldraw`. Settings can change both; a folder you chose before is kept for single parts.
 - New: a search over everything on your list.
-- New: work from earlier versions is found at the first start: your projects, and the parts you saved without one, which go under Single parts. No file is moved. **⋯ > Find earlier work…** looks in another folder.
+- New: work from earlier versions is found at the first start: your projects, and the parts you saved without one, which go under Single parts. Parts saved in the old default folder, `Documents/tex2ldraw`, move to the `Single parts` folder in it; nothing else is moved. **⋯ > Find earlier work…** looks in another folder.
+- New: every part you save keeps its settings. One opened from All textures goes on the Single parts list when saved, and opens with its settings the next time.
 - Fixed: one sticker in a project turned off the shared bases of all its parts.
-
 - Fixed: pinned points moved when you dragged the line they are on (#73). They now stay put when you drag, Move, Rotate, Scale or Align; unpin them, or type a place in **Position**, to move them.
 - Fixed: strips of a print were missing when two of a mould's prints cover the same place, as on the half-round wall 24593 (#85). Such parts are fitted again when you open them.
 - Fixed: every print of a mould LDraw lacks could be saved with 0 faces, as on the wolf 6329 (#77). One print with a colour filling the space around its texture areas left the shared base empty. An empty base is made again when you open a print of the mould; prints already saved with no faces need saving again.

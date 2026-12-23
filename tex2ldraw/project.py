@@ -17,10 +17,12 @@ after the export) or "missing" (exported, but the .dat is gone).
 """
 from __future__ import annotations
 
+import filecmp
 import hashlib
 import json
 import os
 import re
+import shutil
 import threading
 import time
 
@@ -496,6 +498,77 @@ def singles(create: bool = False) -> Project | None:
                 d["last"] = folder
         _write_recent(d)
     return Project.open(folder)
+
+
+def move_saved() -> int:
+    """Move the parts saved right in the work folder, where they went by default up to 0.34.0, to the single
+    parts folder, once: every .dat with the halves in s and the pictures in textures they use. All or nothing:
+    they are copied and compared first, and stay when one is in the way. How many parts were moved."""
+    d, work, new = _recent_data(), config.work_dir(), config.get("out_dir")
+    if d.get("moved") or not _same(new, config.defaults()["out_dir"]) or _same(work, new):
+        return 0  # a folder of the user's own choice is left alone
+    if os.environ.get("TEX2LDRAW_CONFIG") and not os.environ.get("TEX2LDRAW_WORK"):
+        return 0  # settings for a trial: not the ones the user's own folder goes with
+    try:
+        names = os.listdir(work)
+    except OSError:
+        return 0
+    dats = [n for n in names if n.lower().endswith(".dat") and os.path.isfile(os.path.join(work, n))]
+    moved = 0
+    # one that is a project's or an LDraw library is not a pile of saved parts
+    if dats and not any(n in names for n in (FILE, "LDConfig.ldr", "parts", "p")):
+        files = list(dats)
+        try:
+            if "s" in names:
+                files += [os.path.join("s", n) for n in os.listdir(os.path.join(work, "s")) if n.lower().endswith(".dat")]
+            if "textures" in names:
+                text = ""
+                for f in files:
+                    with open(os.path.join(work, f), encoding="utf-8", errors="replace") as fh:
+                        text += "".join(line for line in fh if "TEXMAP" in line).lower()
+                files += [os.path.join("textures", n) for n in os.listdir(os.path.join(work, "textures")) if n.lower() in text]
+        except OSError:
+            return 0
+        pairs = [(os.path.join(work, f), os.path.join(new, f)) for f in files]
+        if any(os.path.exists(b) and not filecmp.cmp(a, b, shallow=False) for a, b in pairs):
+            return 0
+        made = []
+        try:
+            for a, b in pairs:
+                if not os.path.exists(b):
+                    os.makedirs(os.path.dirname(b), exist_ok=True)
+                    made.append(b)
+                    shutil.copy2(a, b)
+                if not filecmp.cmp(a, b, shallow=False):
+                    raise OSError(f"{b} is not the same as {a}")
+            p = singles()  # the list names the files where they are now, before the old ones go
+            if p:
+                where = {os.path.normcase(os.path.abspath(a)): f for f, (a, _) in zip(files, pairs)}
+                for it in [*p.items, *p.data.get("removed", {}).values()]:
+                    f = it.get("export") and where.get(os.path.normcase(os.path.abspath(p.export_path(it))))
+                    if f:
+                        it["export"]["file"] = f.replace(os.sep, "/")
+                p.save()
+        except OSError:  # no room, say: as it was
+            for b in made:
+                if os.path.exists(b):
+                    os.remove(b)
+            return 0
+        for a, _ in pairs:
+            try:
+                os.remove(a)
+            except OSError:  # open in another program: a copy stays
+                pass
+        for sub in ("s", "textures"):
+            try:
+                os.rmdir(os.path.join(work, sub))  # only when nothing else is in it
+            except OSError:
+                pass
+        moved = len(dats)
+    d = _recent_data()
+    d["moved"] = True
+    _write_recent(d)
+    return moved
 
 
 def _move_list(old: str, new: str) -> None:

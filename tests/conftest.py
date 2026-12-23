@@ -1,8 +1,12 @@
 """Every test runs as a user who never connected Rebrickable and has no shipped snapshot,
 whatever key this computer's keychain holds; tests of those set them up themselves."""
 import os
+import tempfile
 
 import pytest
+
+# no test reads or moves the parts in this computer's own Documents folder
+os.environ["TEX2LDRAW_WORK"] = os.path.join(tempfile.gettempdir(), "tex2ldraw-tests-work")
 
 from tex2ldraw import config, lego_program, rebrickable
 

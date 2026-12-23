@@ -452,11 +452,14 @@ they are; the project only names them. The projects on Home are listed in
 
 **Coming from 0.34.0 or older**: the first start looks for your earlier work and
 puts it on Home. That is every project folder where you kept projects before, and
-the `.dat` files you saved without one, which go under **Single parts**. Nothing is
-moved. For work kept elsewhere, use **⋯ → Find earlier work…** beside **Add set**
-and pick the folder. The old app didn't keep the settings of a part saved without
-a project, so such a part opens with new ones; saving it again keeps the
-old file (in an `earlier` folder, when the new one takes its place).
+the `.dat` files you saved without one, which go under **Single parts**. Those saved
+right in `Documents/tex2ldraw`, the default folder then, move to `Single parts` in
+it with the files they use. Projects, and parts in a folder you chose yourself, stay
+where they are. For work kept elsewhere, use **⋯ → Find earlier work…** beside
+**Add set** and pick the folder. The old app didn't keep the settings of a part saved
+without a project, so such a part opens with new ones, and saving it again keeps the
+old file in an `earlier` folder. Now every part you save keeps its settings: one
+opened from **All textures** goes on the Single parts list when you save it.
 
 ### Shared base: many prints of a part LDraw lacks
 

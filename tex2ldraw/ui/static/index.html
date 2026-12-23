@@ -1828,7 +1828,7 @@ function texItem(t) {
   d.querySelector(".n").textContent = t.name;
   // a part picture that won't load: the texture after all
   d.querySelector("img").onerror = function () { this.onerror = null; this.src = `/img/${encodeURIComponent(t.name)}`; };
-  d.onclick = () => pickLibrary(t.name, t.design);
+  d.onclick = () => openTexture(t.name, t.design);
   return d;
 }
 async function loadFlat(seq, offset) {
@@ -2960,6 +2960,8 @@ $("save").onclick = async () => {
   }
   $("saved").textContent = "Saving…";
   try {
+    // a part on no list goes on the single parts' list, which keeps its settings
+    if (!S.pkey && !S.image.startsWith("upload:")) await keepOpen(null, false);
     const key = S.pkey;
     if (key) clearTimeout(P.saveT);  // the save stores the settings too
     const j = await api("/api/save", key ? { ...partRequest(), project_key: key, settings: collectSettings() } : partRequest());
@@ -9508,7 +9510,7 @@ const allOf = (p) => [...p.items, ...(p.unfetched || [])];
 const bar3 = (n) => `<div class="bar3" title="${n.ldraw} in LDraw, ${n.saved} saved by you, ${n.missing} missing"><i class="ld" style="width:${100 * n.ldraw / (n.total || 1)}%"></i><i class="sv" style="width:${100 * n.saved / (n.total || 1)}%"></i></div>`;
 
 function setTab(t) {
-  if (t === "project") t = "home";  // the tab of versions before 0.34.1
+  if (t === "project") t = "home";  // the tab of versions before 0.35.0
   H.view = t;
   for (const [id, v] of [["homePane", "home"], ["pagePane", "page"], ["libraryPane", "library"]]) $(id).style.display = v === t ? "" : "none";
   $("allTex").style.display = t === "library" ? "none" : "";
@@ -9747,14 +9749,14 @@ async function findEarlier(ask) {
     renderProject();
     const what = [n(f.projects, "project", "projects"), n(f.parts, "saved part", "saved parts")].filter(Boolean).join(" and ");
     if (what || ask) noteBar(what ? `Found ${what}` : "Nothing new found",
-      what ? `Now on your list${f.parts ? "; the saved parts are in Single parts" : ""}. The files are where they were.` : "It has no projects or saved prints that are not on your list.");
+      what ? `Now on your list${f.parts ? "; the saved parts are in Single parts" : ""}.${H.home.moved ? "" : " The files are where they were."}` : "It has no projects or saved prints that are not on your list.");
     if (f.problem) $("err").textContent = f.problem;
   } catch (e) { $("err").textContent = e.message; }
   finally { if (ask) busyOff(); }
 }
 function noteBar(title, text) {
   const b = $("hUndo"); b.classList.add("on");
-  b.innerHTML = `<div class="grow"><b>${esc(title)}</b><br>${esc(text)}</div><button type="button" class="linkish">OK</button>`;
+  b.innerHTML = `<div class="grow" style="min-width:0;overflow-wrap:anywhere"><b>${esc(title)}</b><br>${esc(text)}</div><button type="button" class="linkish">OK</button>`;
   b.querySelector("button").onclick = () => undoBar(null);
 }
 // Off the list, with a way back; no file is deleted. Undo stays until something else is shown.
@@ -9870,6 +9872,12 @@ async function openItem(key, folder) {
   }
   document.querySelectorAll(".pitem, .pcell").forEach((d) => d.classList.toggle("sel", d.dataset.key === key && d.dataset.folder === P.data.folder));
   updateSaveBox();
+}
+// A print opened from All textures: one of the single parts opens with its own settings.
+function openTexture(name, design) {
+  const m = /^(\d+)_(\d+)_VME_(\d+)_/.exec(name), key = m ? m.slice(1).join("_") : name.replace(/\.\w+$/, "");
+  const one = P.data && P.data.kind === "singles" ? P.data : H.home && H.home.singles;
+  return one && one.items.some((x) => x.key === key) ? openItem(key, one.folder) : pickLibrary(name, design);
 }
 function pickLibrary(ref, design) {
   if (S.photoWords && $("hdrKeywords").value === S.photoWords) $("hdrKeywords").value = "";  // the last photo's part's own
@@ -10014,14 +10022,15 @@ $("outOpen").onclick = () => api("/api/open-folder", { path: $("outDir").value }
   .catch((e) => { $("err").textContent = e.message; });
 $("addToProject").onclick = () => keepOpen(keepDest());
 // Keep the open print on the list: in the project dest, else the single parts.
-async function keepOpen(dest) {
+async function keepOpen(dest, show = true) {
   const pic = S.image, textures = [pic, ...Object.values(S.sides).map((x) => x.image)];
   try {
     await openDest(dest);
     showProject(await api("/api/project/add", { textures }));
     const it = P.data.items.find((x) => x.textures.some((t) => t.name === pic));
-    if (it && S.image === pic) { S.pkey = it.key; storeItemSettings(); }
-    showPage(P.data); updateSaveBox();
+    if (it && S.image === pic) { S.pkey = it.key; if (show) storeItemSettings(); }
+    if (show) showPage(P.data);
+    updateSaveBox();
   } catch (e) { $("err").textContent = e.message; }
 }
 
@@ -11010,7 +11019,10 @@ async function boot() {
   await loadProject();
   if (H.view === "page") { if (P.data) showPage(P.data); else setTab("home"); }
   await loadHome(); renderProject(); updateSaveBox();
-  if (H.home && !H.home.earlier) findEarlier();
+  const moved = H.home && !H.moved ? H.home.moved : 0;
+  H.moved = true;  // said once
+  if (H.home && !H.home.earlier) await findEarlier();
+  if (moved) noteBar(`Moved ${moved} saved part${moved === 1 ? "" : "s"}`, `They are in the single parts folder now: ${H.home.singles ? H.home.singles.folder : $("outDir").value}`);
   try { setMode(window.START || store.getItem("tex2ldraw.mode") || "prints"); } catch (e) { console.error(e); }  // START: --review
   if (window.SEARCH) searchFor(window.SEARCH);  // --search: started by LDraw Part Studio
   setInterval(pollInbox, 1500);

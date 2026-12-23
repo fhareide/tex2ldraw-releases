@@ -234,7 +234,7 @@ def test_app_home(home, monkeypatch):
     app = server.App.__new__(server.App)
     app.project, app._cards, app._dirs, app._files, app._color_by_name = None, {}, {}, [], {}
     app._part_label = lambda d: d or ""
-    assert app.api_home() == {"singles": None, "sets": [], "textures": 0, "earlier": False}
+    assert app.api_home() == {"singles": None, "sets": [], "textures": 0, "moved": 0, "earlier": False}
     one = app.api_home_singles()["project"]
     got = app.api_home_set({"sku": "10305"})["project"]
     assert got["kind"] == "set" and got["name"] == "10305 Castle" and got["folder"].startswith(str(home / "projects"))
@@ -347,3 +347,36 @@ def test_earlier_work_waits_for_a_save_folder_that_is_away(home, monkeypatch):
     (home / "drive" / "parts").mkdir(parents=True)
     h = app.api_home_earlier({})
     assert h["found"] == {"projects": 0, "parts": 1, "problem": ""} and h["earlier"] is True
+
+
+def test_parts_in_the_old_default_folder_move_to_the_single_parts(home):
+    (home / "s").mkdir()
+    (home / "textures").mkdir()
+    (home / "a.dat").write_text("0 a\n1 16 0 0 0 1 0 0 0 1 0 0 0 1 s\\as01.dat\n0 !TEXMAP START PLANAR 0 0 0 1 0 0 0 1 0 pic.png\n")
+    (home / "s" / "as01.dat").write_text("0 half")
+    (home / "textures" / "pic.png").write_text("x")
+    (home / "textures" / "own.png").write_text("not of a part")
+    (home / "projects" / "p").mkdir(parents=True)
+    p = project.singles(create=True)
+    p.link({project.piece_key(TORSO[0]): {"file": str(home / "a.dat"), "title": "a", "textures": TORSO, "at": 0}})
+    new = home / "Single parts"
+    # one in the way: all stay, and nothing is written over
+    (new / "s").mkdir()
+    (new / "s" / "as01.dat").write_text("0 another")
+    assert project.move_saved() == 0
+    assert (home / "a.dat").exists() and (new / "s" / "as01.dat").read_text() == "0 another" and not (new / "a.dat").exists()
+    (new / "s" / "as01.dat").unlink()
+    assert project.move_saved() == 1
+    assert (new / "a.dat").exists() and (new / "s" / "as01.dat").read_text() == "0 half" and (new / "textures" / "pic.png").exists()
+    assert not (home / "a.dat").exists() and not (home / "s").exists()
+    assert [f.name for f in (home / "textures").iterdir()] == ["own.png"] and (home / "projects" / "p").exists()
+    q = project.singles()
+    assert q.export_path(q.items[0]) == str(new / "a.dat") and q.state(q.items[0]) == "done"
+    (home / "later.dat").write_text("0 b")  # once only
+    assert project.move_saved() == 0 and (home / "later.dat").exists()
+
+
+def test_a_save_folder_of_ones_own_is_not_moved(home):
+    (home / "a.dat").write_text("0 a")
+    project.config.save({"out_dir": str(home / "mine")})
+    assert project.move_saved() == 0 and (home / "a.dat").exists()
