@@ -945,7 +945,7 @@ class App:
         """The tracker's patterned parts: ?q= words that must all be in the name, title, author or
         keywords; ?show= all | original (LEGO's own part is found) | none. At most 400 at a time."""
         from .. import review
-        words = q.get("q", [""])[0].lower().split()
+        words = [w.removesuffix(".dat") for w in q.get("q", [""])[0].lower().split()]  # a file name finds its part (#79)
         show = q.get("show", ["all"])[0]
         rows = review.list_rows()
         hit = [r for r in rows if all(w in r["words"] for w in words)
@@ -983,7 +983,7 @@ class App:
         return {"original": {"found": orig.found and o.objs is not None, "how": orig.how, "error": o.error,
                              "reason": o.error or orig.reason, "part": orig.part, "element": orig.element,
                              "decoration": orig.decoration, "mould": o.mould.design if o.mould else "",
-                             "residual": round(o.residual, 2), "turned": round(o.turned), "hand": tp.name.lower() in review.overrides(),
+                             "residual": round(o.residual, 2), "turned": round(o.turned), "turned_by_hand": o.turned_by_hand, "hand": tp.name.lower() in review.overrides(),
                              "color": code, "colors": sorted(set(o.regions.values())), "textures": textures,
                              "placing": o.placing if o.objs else {},
                              "objects": review.original_objects(o) if o.objs else []},
@@ -997,6 +997,14 @@ class App:
         from .. import review
         o = review.opened(str(body.get("name") or ""))
         review.set_surface(o, str(body.get("texture") or ""), str(body.get("choice") or ""))
+        return self._review_original(o)
+
+    def api_review_turn(self, body):
+        """Turn LEGO's part about its upright axis ({name, by: degrees more, or none for the turn
+        found by itself}); kept for the part."""
+        from .. import review
+        o = review.opened(str(body.get("name") or ""))
+        review.set_turn(o, None if body.get("by") is None else float(body["by"]))
         return self._review_original(o)
 
     @staticmethod
@@ -3584,7 +3592,7 @@ def make_handler(app: App):
                      "/api/plain/build": app.api_plain_build, "/api/plain/save": app.api_plain_save,
                      "/api/review/open": app.api_review_open, "/api/review/check": app.api_review_check,
                      "/api/review/diff": app.api_review_diff, "/api/review/rectify": app.api_review_rectify, "/api/review/original": app.api_review_original,
-                     "/api/review/page": app.api_review_page, "/api/review/surface": app.api_review_surface,
+                     "/api/review/page": app.api_review_page, "/api/review/surface": app.api_review_surface, "/api/review/turn": app.api_review_turn,
                      "/api/report": app.api_report, "/api/log": app.api_log}.get(u.path)
             if not route:
                 return self._send(404, {"error": "not found"})

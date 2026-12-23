@@ -83,6 +83,7 @@ class TrackerPart:
     sets: tuple[str, ...] = ()
     keywords: tuple[str, ...] = ()
     history: tuple[str, ...] = ()
+    category: str = ""        # its !CATEGORY line, "" when it has none (the title's first word counts then)
 
     @property
     def assembly(self) -> bool:
@@ -98,7 +99,7 @@ _SET_RE = re.compile(r"^Set\s+(\d{3,7})(?:-\d+)?$", re.I)
 
 def read_header(text: str, name: str = "") -> TrackerPart:
     """A part file's header: title, author, type, and what its keywords say."""
-    title, author, kind, keywords, history = "", "", "", [], []
+    title, author, kind, category, keywords, history = "", "", "", "", [], []
     for i, line in enumerate(text.splitlines()):
         t = line.strip()
         if i == 0:
@@ -116,6 +117,8 @@ def read_header(text: str, name: str = "") -> TrackerPart:
             author = rest
         elif w[1] == "!LDRAW_ORG":
             kind = rest.split(" UPDATE")[0].split(" ORIGINAL")[0].strip()
+        elif w[1] == "!CATEGORY":
+            category = " ".join(rest.split())
         elif w[1] == "!KEYWORDS":
             keywords += [k.strip() for k in rest.split(",") if k.strip()]
         elif w[1] == "!HISTORY":
@@ -124,7 +127,7 @@ def read_header(text: str, name: str = "") -> TrackerPart:
     kind = kind.removeprefix("Unofficial_").replace("_", " ").lower()
     return TrackerPart(name, title, kind or "part", author, first(_RB_RE), first(_BL_RE),
                        tuple(dict.fromkeys(m.group(1) for k in keywords if (m := _SET_RE.match(k)))),
-                       tuple(keywords), tuple(history))
+                       tuple(keywords), tuple(history), category)
 
 
 def patterned(title: str) -> bool:
@@ -232,6 +235,7 @@ def set_original(name: str, element: str = "", design: str = "", decoration: str
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(d, f, indent=1, sort_keys=True)
         os.replace(tmp, _overrides_path())
+    _keep_turn(name.lower(), None)  # it was the other original's
     return entry
 
 
@@ -800,7 +804,10 @@ class Opened:
     objs: dict | None = None         # the mould's objects, in the tracker part's frame
     prints: dict = field(default_factory=dict)  # print_objects
     residual: float = 0.0
-    turned: float = 0.0              # degrees LEGO's part was turned about its upright axis to match the print (_turn_to_print)
+    turned: float = 0.0              # degrees LEGO's part was turned about its upright axis to match the print (_turn_to_print, set_turn)
+    turned_by_hand: bool = False     # set_turn, not _turn_to_print
+    unturned: dict | None = None     # objs as fitted by shape, before any turn
+    target: np.ndarray | None = None  # the tracker part's triangles they were fitted to
     error: str = ""                  # why LEGO's part could not be shown, though one was found
     kept: dict = field(default_factory=dict)  # print_diff's slow half, by texture
     placing: dict = field(default_factory=dict)  # print_objects' account of each texture's surface
@@ -893,16 +900,17 @@ def _fit_original(o: Opened) -> None:
     if best is None:
         raise LookupError("none of the element's moulds could be fetched")
     o.residual, o.mould, o.objs = best
+    o.unturned, o.target = o.objs, target
     o.textures = mould_textures(o.mould, names)
     o.regions = region_colours(orig, o.mould, o.textures)
     _place_prints(o)
     with progress.share(0.95, 1.0, "Turning LEGO's part to its print"):
-        if _turn_to_print(o, target):
-            _place_prints(o)
+        _turn(o)
 
 
 TURN_STEP = 15.0     # degrees between the turns about the upright axis _turn_to_print tries, then finer round the best
-TURN_GAIN = 0.15     # how much better the prints must agree for a turn to be taken
+TURN_GAIN = 0.15     # how much better the prints must agree for a turn to be taken,
+TURN_LEAST = 0.05    # or this much, when it also halves what they disagree on: a print over nearly the whole part agrees well at any turn (#86)
 
 
 def _print_agreement(o: Opened, objs: dict) -> float:
@@ -921,6 +929,83 @@ def _print_agreement(o: Opened, objs: dict) -> float:
     return float(np.mean(out)) if out else 0.0
 
 
+def _shell(objs: dict) -> np.ndarray:
+    """The points of a mould's own surfaces, without studs and print surfaces where it has others."""
+    plain = [m.tris.reshape(-1, 3) for k, m in objs.items() if not k.startswith("VME_") and k != "Studs"]
+    return np.concatenate(plain or [m.tris.reshape(-1, 3) for m in objs.values()])
+
+
+def _turner(c: np.ndarray, deg: float):
+    """Points turned about the upright axis through c."""
+    a = np.radians(deg)
+    R = np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]])
+    return lambda p: (p - c) @ R.T + c
+
+
+def _turned_objs(objs: dict, turn) -> dict:
+    return {k: m.moved(turn(m.tris.reshape(-1, 3)).reshape(m.tris.shape)) for k, m in objs.items()}
+
+
+def _turns_path() -> str:
+    return os.path.join(cache_dir(), "turns.json")
+
+
+def turns() -> dict:
+    """{part: degrees}: LEGO's parts turned by hand (set_turn), from how the shape was fitted."""
+    try:
+        with open(_turns_path(), encoding="utf-8") as f:
+            d = json.load(f)
+        return {k: float(v) for k, v in d.items()} if isinstance(d, dict) else {}
+    except (OSError, ValueError, TypeError):
+        return {}
+
+
+def _keep_turn(name: str, deg: float | None) -> None:
+    with _over_lock:
+        d = turns()
+        if deg is None and name not in d:
+            return
+        if deg is None:
+            del d[name]
+        else:
+            d[name] = deg
+        os.makedirs(cache_dir(), exist_ok=True)
+        tmp = _turns_path() + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(d, f, indent=1, sort_keys=True)
+        os.replace(tmp, _turns_path())
+
+
+def _turn(o: Opened) -> None:
+    """LEGO's part, as fitted by shape, turned as it was by hand, else to where its print agrees."""
+    o.objs, o.turned = o.unturned, 0.0
+    hand = turns().get(o.name)
+    o.turned_by_hand = hand is not None
+    _place_prints(o)
+    if hand is None:
+        moved = _turn_to_print(o, o.target)
+    elif moved := bool(hand % 360):
+        shell = _shell(o.unturned)
+        o.objs = _turned_objs(o.unturned, _turner((shell.min(0) + shell.max(0)) / 2, hand))
+        o.turned = hand % 360
+    if moved:
+        _place_prints(o)
+    shell = _shell(o.objs)
+    o.residual = float(geomdump._residual(shell[:: max(1, len(shell) // 600)],
+                                          geomdump.FaceMesh(o.target, np.zeros((len(o.target), 3, 2))), np.zeros(3)))
+
+
+def set_turn(o: Opened, by: float | None) -> None:
+    """Turn LEGO's part by hand, by degrees more about its upright axis (#86); None: back to the
+    turn found by itself. Kept for this tracker part from now on."""
+    if not o.objs or o.unturned is None:
+        raise ValueError("LEGO's part is not shown for this part")
+    if by is not None and not np.isfinite(by):
+        raise ValueError("Turn by a number of degrees")
+    _keep_turn(o.name, None if by is None else (o.turned + by) % 360)
+    _turn(o)
+
+
 def _turn_to_print(o: Opened, target: np.ndarray) -> bool:
     """A part round its upright axis (a dish, a round tile) fits the tracker part's shape as well
     at any turn, or at each quarter turn, so the fit's turn is as good as chance for its print
@@ -929,21 +1014,14 @@ def _turn_to_print(o: Opened, target: np.ndarray) -> bool:
     True when LEGO's part was turned."""
     if not o.prints or not o.objs:
         return False
-    plain = [m.tris.reshape(-1, 3) for k, m in o.objs.items() if not k.startswith("VME_") and k != "Studs"]
-    shell = np.concatenate(plain or [m.tris.reshape(-1, 3) for m in o.objs.values()])
+    shell = _shell(o.objs)
     sample = shell[:: max(1, len(shell) // 600)]
     mesh = geomdump.FaceMesh(target, np.zeros((len(target), 3, 2)))
     c = (shell.min(0) + shell.max(0)) / 2
-
-    def turned(deg: float):
-        a = np.radians(deg)
-        R = np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]])
-        return lambda p: (p - c) @ R.T + c
-
+    turned = lambda deg: _turner(c, deg)  # noqa: E731
     base = geomdump._residual(sample, mesh, np.zeros(3))
     fits = lambda deg: geomdump._residual(turned(deg)(sample), mesh, np.zeros(3)) <= base + 0.1  # noqa: E731
-    score = lambda deg: _print_agreement(o, {k: m.moved(turned(deg)(m.tris.reshape(-1, 3)).reshape(m.tris.shape))  # noqa: E731
-                                             for k, m in o.objs.items()})
+    score = lambda deg: _print_agreement(o, _turned_objs(o.objs, turned(deg)))  # noqa: E731
     now = score(0.0)
     tried = {d: score(d) for d in np.arange(TURN_STEP, 360.0, TURN_STEP) if fits(d)}
     if not tried:
@@ -953,10 +1031,10 @@ def _turn_to_print(o: Opened, target: np.ndarray) -> bool:
         if fits(d):
             tried[d] = score(d)
     best = max(tried, key=tried.get)
-    if tried[best] < now + TURN_GAIN:
+    gain = tried[best] - now
+    if gain < TURN_GAIN and (gain < TURN_LEAST or 1 - tried[best] > 0.5 * (1 - now)):
         return False
-    move = turned(best)
-    o.objs = {k: m.moved(move(m.tris.reshape(-1, 3)).reshape(m.tris.shape)) for k, m in o.objs.items()}
+    o.objs = _turned_objs(o.objs, turned(best))
     o.turned = float(best % 360)
     return True
 
@@ -1665,12 +1743,33 @@ def _set_number(s) -> str:
     return str(s).split("-")[0]
 
 
+# What replaced the one-word category Minifig (forums.ldraw.org/t/adding-minifig-categories/6542),
+# by how the title goes on after "Minifig": the first that fits.
+_MINIFIG = ((r"Torso\b.* with .*\bArms? and\b", "Upper"), (r"Hips and Legs?\b", "Lower"),
+            *((rf"{w}\b", w) for w in ("Torso", "Hips", "Leg", "Arm", "Hand")), (r"Head\b(?! Wrap)", "Head"))
+
+
+def category_check(tp: TrackerPart) -> str:
+    """What is wrong with a part's category, "" when nothing: the bare "Minifig" is retired, whether
+    a !CATEGORY line says it or the title's first word does for want of one (#81)."""
+    title = tp.title.lstrip("~=_|").split(None, 1)
+    if (tp.category or (title[0] if title else "")).lower() != "minifig":
+        return ""
+    rest = title[1] if len(title) > 1 and title[0].lower() == "minifig" else ""
+    better = next((c for rx, c in _MINIFIG if re.match(rx, rest, re.I)), "")
+    return ('The category is only "Minifig", which LDraw no longer uses: '
+            + (f'"Minifig {better}" looks right, by its title.' if better
+               else "it takes one that says which kind, like Minifig Head, Minifig Torso or Minifig Accessory."))
+
+
 def header_check(tp: TrackerPart, free: dict, api: dict | None = None) -> list[dict]:
     """What the part's header says of itself, held against Rebrickable: [{"state": "ok" | "warn"
     | "info", "text"}]. free: facts(); api: facts_api(), which alone knows every set and the
     BrickLink number, so without it a set is only confirmed, never doubted."""
     out: list[dict] = []
     add = lambda state, text: out.append({"state": state, "text": text})  # noqa: E731
+    if wrong := category_check(tp):
+        add("warn", wrong)
     if not tp.rebrickable:
         add("info", "It names no Rebrickable number.")
     elif (api and api.get("name")) or free.get("name"):

@@ -457,3 +457,68 @@ def test_a_round_part_is_turned_to_where_its_print_agrees(monkeypatch):
     assert o.turned == 180.0 and o.objs["VME_1_2DP_Top_1"].tris[..., 0].mean() < -17
     # already where it agrees: left as it is
     assert not review._turn_to_print(o, shell)
+
+
+def test_search_takes_a_file_name(tracker):  # #79
+    from tex2ldraw.ui.server import App
+    names = lambda q: [r["name"] for r in App.api_review_parts({"q": [q]})["items"]]  # noqa: E731
+    assert names("3626cp01") == names("3626cp01.dat") == names("3626CP01.DAT") == ["3626cp01"]
+
+
+def test_the_bare_minifig_category_is_warned_of():  # #81
+    def check(title, category=""):
+        tp = review.read_header(f"0 {title}\n0 Name: x.dat\n" + (f"0 !CATEGORY {category}\n" if category else ""))
+        return review.category_check(tp)
+    assert '"Minifig Torso"' in check("Minifig Torso with Stripes Pattern", "Minifig")
+    assert '"Minifig Torso"' in check("Minifig Torso with Thick Long Arms with Circles Pattern", "Minifig")
+    assert '"Minifig Upper"' in check("Minifig Torso with Arms and Light Nougat Hands with Suit Pattern", "Minifig")
+    assert '"Minifig Lower"' in check("Minifig Hips and Legs with Sash Pattern", "Minifig")
+    assert '"Minifig Hips"' in check("Minifig Hips with Sash Pattern", "Minifig")
+    assert '"Minifig Head"' in check("~Minifig Head with Smile Pattern")  # no line: the title's first word
+    assert "looks right" not in check("Minifig Head Wrap with Crown Pattern", "Minifig") != ""
+    assert check("Minifig Head with Smile Pattern", "Minifig Head") == ""
+    assert check("Tile  1 x  2 with Stripes Pattern") == ""
+    tp = review.read_header("0 Minifig Leg Left with Knee Pattern\n0 !CATEGORY Minifig\n")
+    assert [h["state"] for h in review.header_check(tp, {})][0] == "warn"
+
+
+def _dish(monkeypatch, agree):
+    from tex2ldraw import geomdump
+    n = 24
+    ring = np.array([[np.cos(2 * np.pi * k / n) * 20, 0, np.sin(2 * np.pi * k / n) * 20] for k in range(n)])
+    shell = np.array([[np.zeros(3), ring[k], ring[(k + 1) % n]] for k in range(n)])
+    mark = np.array([[[18, -0.1, 0], [19, -0.1, 1], [19, -0.1, -1]]], float)  # the print, at +x
+    objs = {"Shell": geomdump.FaceMesh(shell, np.zeros((n, 3, 2))),
+            "VME_1_2DP_Top_1": geomdump.FaceMesh(mark, np.zeros((1, 3, 2)))}
+    prints = {"VME_1_2DP_Top_1": ("t.png", False)}
+    monkeypatch.setattr(review, "_place_prints", lambda o: setattr(o, "prints", prints))
+    monkeypatch.setattr(review, "_print_agreement", lambda o, objs: agree(objs["VME_1_2DP_Top_1"].tris[..., 0].mean() / 19))
+    return review.Opened("x", None, "", (), None, {}, None, objs=objs, unturned=objs, target=shell)
+
+
+def test_a_part_printed_nearly_all_over_is_turned_too(monkeypatch):  # #86: 0.83 as it lay, 0.95 half a turn on
+    o = _dish(monkeypatch, lambda x: 0.89 - 0.06 * x)
+    review._turn(o)
+    assert o.turned == 180.0 and not o.turned_by_hand
+    o = _dish(monkeypatch, lambda x: 0.50 - 0.06 * x)  # as small a gain, where neither turn agrees well
+    review._turn(o)
+    assert o.turned == 0.0
+
+
+def test_a_turn_by_hand_is_kept(tracker, monkeypatch):  # #86
+    x = lambda o: o.objs["VME_1_2DP_Top_1"].tris[..., 0].mean()  # noqa: E731
+    o = _dish(monkeypatch, lambda x: 0.5 - x / 2)
+    review._turn(o)
+    assert o.turned == 180.0 and x(o) < -17
+    review.set_turn(o, 90)
+    assert o.turned == 270.0 and o.turned_by_hand and abs(x(o)) < 1
+    review.set_turn(o, 90)
+    assert o.turned == 0.0 and o.turned_by_hand and x(o) > 17  # by hand, though the print agrees better turned
+    again = _dish(monkeypatch, lambda x: 0.5 - x / 2)  # opened anew
+    review._turn(again)
+    assert again.turned == 0.0 and again.turned_by_hand
+    review.set_turn(o, None)
+    assert o.turned == 180.0 and not o.turned_by_hand and review.turns() == {}
+    review.set_turn(o, 90)
+    review.set_original("x", design="3626", decoration="1000001")  # another original: the turn was the old one's
+    assert review.turns() == {}

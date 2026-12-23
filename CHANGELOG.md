@@ -4,6 +4,19 @@ Each release's section is its release note: the release workflow puts the sectio
 for the version in `pyproject.toml` on the Releases page, and stops when there is none. Write it for the people
 downloading the app.
 
+## 0.34.1
+
+Fixes for the first issues reported on 0.34.0.
+
+- Fixed: pinned points moved when you dragged the line they are on (#73). They now stay put when you drag, Move, Rotate, Scale or Align; unpin them, or type a place in **Position**, to move them.
+
+Review:
+
+- New: **↺ 90°** and **↻ 90°** turn LEGO's part when it does not stand as the tracker part does (#86). The print is compared again and the turn is kept for the part; **Undo turn** goes back.
+- Fixed: a tile printed nearly all over could be shown half a turn off (#86). LEGO's part is now turned there too.
+- New: a warning when a part's category is only "Minifig", which LDraw no longer uses, with the category its title suggests (#81).
+- Fixed: the search finds a part by its file name, with `.dat` (#79).
+
 ## 0.34.0
 
 Prints from photos.

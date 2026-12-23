@@ -630,6 +630,10 @@ is warned of. Where the print is in the wrong place, pick another surface
 there: the whole part, one of the mould's print surfaces, or either on its
 second layout. The choice is kept for the part.
 
+LEGO's part is turned about its upright axis to where its print best matches the
+tracker's, when its shape fits as well there. **↺ 90°** and **↻ 90°** turn it by
+hand; that turn is kept for the part until **Undo turn**.
+
 - **Side by side** and **Overlay** (with Blend to fade between the two) share
   one camera; Wireframe, Edges and the colour modes work on both.
 - **Rebrickable**: name, the colours it is made in, pictures and sets, from the
@@ -637,7 +641,8 @@ second layout. The choice is kept for the part.
   picture opens large; **Open on Rebrickable** goes to the part's page.
 - **Header**: the Rebrickable number, the BrickLink number and the sets the
   part's header names, held against Rebrickable. Without a key a set is only
-  confirmed, never doubted, and the BrickLink number is not checked.
+  confirmed, never doubted, and the BrickLink number is not checked. A category
+  that is only "Minifig", which LDraw no longer uses, is warned of.
 - **Colours**: the LDraw colours of the tracker part's faces, and the colours
   LEGO's print is made of, read as Prints reads a picture (the blends along
   an edge are no colours of their own); one side's alone are marked. Below

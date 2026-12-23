@@ -797,7 +797,7 @@ body.review #views, body.review #textView, body.review #topbar > .mwrap { displa
       <button class="small" id="vecBevel" title="Bevel (B), like Blender's: cuts off the selected corners. Move the mouse away from them for more, the wheel adds segments for a round corner; click or Enter applies, Esc or a right click puts it back. Junctions, line ends and points on the border keep their corner">Bevel<span class="k">B</span></button>
       <button class="small" id="vecRelax" title="Relax (W), from LoopTools: smooths the bumps out of the selected loops and paths without shrinking them; a path's ends stay. Press again to relax more">Relax<span class="k">W</span></button>
       <button class="small" id="vecSpace" title="Space (E, for even), from LoopTools: spreads the selected points evenly along the curve through them; a path's ends stay">Space<span class="k">E</span></button>
-      <button class="small" id="vecPin" title="Pin (F): the selected points stay where they are when Circle, Relax and Space arrange the others between them (a red ring). Pins at the top, bottom, left and right of a loop make Circle a stretched circle through them. Again to unpin">Pin<span class="k">F</span></button>
+      <button class="small" id="vecPin" title="Pin (F): the selected points stay where they are (a red ring) when you drag, Move, Rotate, Scale or Align what they are on, and when Circle, Relax and Space arrange the others between them. Pins at the top, bottom, left and right of a loop make Circle a stretched circle through them. Again to unpin">Pin<span class="k">F</span></button>
       <button class="small" id="vecConnect" title="Connect (J), like Blender's: a straight line between the two selected points on one area's outline splits the area in two, each coloured by the pixels under it">Connect<span class="k">J</span></button>
       <button class="small" id="vecDraw" title="Draw (D): click points one by one. Start on a point of an area's outline and end on another point of it: a line with bends across the area splits it in two, like Connect. Start away from the lines and click the first point again: a new area inside the one you drew in, for a shape the trace missed. New areas are coloured by the pixels under them. Enter finishes, Backspace takes the last point back, Esc stops">Draw<span class="k">D</span></button>
       <button class="small" id="vecCut" title="Cut (K): a straight line between the two selected points on one area's outline; the smaller piece it cuts off goes to the area next to it. Cuts a letter off the image edge: its yellow points there go">Cut<span class="k">K</span></button>
@@ -3322,15 +3322,16 @@ function vecDown(e) {
     const ci = +t.dataset.ci, k = +t.dataset.k, picks = vecPicks();
     // one of several selected points (a box, Ctrl/Cmd-clicks): the drag moves them all, by the same amount
     if (picks.length > 1 && picks.some((s) => pickKey(s) === pickKey({ ci, k }))) {
-      const seen = new Set(), group = [];
+      const seen = new Set(), group = [], pins = pinSet();  // pinned points stay (#73)
       for (const s of picks) for (const [a, b] of linked(s.ci, s.k)) {
-        if (!seen.has(a + ":" + b)) { seen.add(a + ":" + b); group.push({ ci: a, k: b, orig: [...VE.vec.chains[a].pts[b]] }); }
+        if (!pins.has(pinKey(VE.vec.chains[a].pts[b])) && !seen.has(a + ":" + b)) { seen.add(a + ":" + b); group.push({ ci: a, k: b, orig: [...VE.vec.chains[a].pts[b]] }); }
       }
       VE.drag = { group, from: svgPoint(e), moved: false };
       return;
     }
     VE.sel = { ci, k }; VE.sel2 = null; VE.more = []; selectLine(null);
-    VE.drag = { at: linked(ci, k), orig: [...VE.vec.chains[ci].pts[k]], moved: false };
+    const orig = [...VE.vec.chains[ci].pts[k]];
+    VE.drag = pinSet().has(pinKey(orig)) ? { group: [], from: svgPoint(e), moved: false } : { at: linked(ci, k), orig, moved: false };
     drawDots();
     return;
   }
@@ -3364,7 +3365,8 @@ function vecMove(e) {
   if (VE.xf) return xfMove(e);
   if (VE.bevel) return bevelMove(VE.mouse);
   if (VE.draw) { VE.draw.at = svgPoint(e); drawDraft(); }
-  if (VE.drag && VE.drag.group) {
+  if (VE.drag && VE.drag.group && !VE.drag.group.length) $("err").textContent = PINNED;
+  else if (VE.drag && VE.drag.group) {
     const p = axisLock(e, VE.drag.from, svgPoint(e)), dx = p[0] - VE.drag.from[0], dy = p[1] - VE.drag.from[1], touched = new Set();
     for (const g of VE.drag.group) { VE.vec.chains[g.ci].pts[g.k] = constrain(g.orig, [g.orig[0] + dx, g.orig[1] + dy]); touched.add(g.ci); }
     VE.drag.moved = true;
@@ -4376,8 +4378,9 @@ async function findMeshLines() {
         : `Find mesh lines: no line runs along a crease of the part bending ${angle}° or more. A lower angle finds gentler bends.`);
 }
 /* Pins (releases #45): points Circle, Relax and Space leave where they are, arranging the others
-   between them. Kept with the edits as places (VE.vec.pins) that follow their points as they move. */
+   between them, and that dragging, Move, Rotate, Scale and Align leave too (#73). Kept with the edits as places (VE.vec.pins) that follow their points as they move. */
 const pinKey = (p) => p[0] + "," + p[1];
+const PINNED = "Pinned: it stays where it is. Pin (F) again to unpin it, or type its place in Position (P).";
 function pinSet() { return new Set(((VE.vec && VE.vec.pins) || []).map(pinKey)); }
 function pinSelected() {
   const err = (m) => { $("err").textContent = m; };
@@ -4388,7 +4391,7 @@ function pinSelected() {
     : [...(VE.vec.pins || []), ...pts.filter((p) => !have.has(pinKey(p))).map((p) => [...p])];
   if (!VE.vec.pins.length) delete VE.vec.pins;
   const n = keys.size;
-  err(all ? "" : `${n} point${n > 1 ? "s" : ""} pinned: Circle, Relax and Space leave ${n > 1 ? "them where they are" : "it where it is"}.`);
+  err(all ? "" : `${n} point${n > 1 ? "s" : ""} pinned: ${n > 1 ? "they stay where they are" : "it stays where it is"} until you unpin ${n > 1 ? "them" : "it"} or type a place in Position.`);
   commitVectors();
 }
 // After an edit: a pin stays on a point still at its place, else goes where its point went (the same
@@ -5325,7 +5328,7 @@ function showXYZ() {
       }).join("") + "</div>";
       const third = [0, 1, 2].find((a) => !ax.includes(a));
       // pin them right here (releases issue #45): Circle, Relax and Space then leave them be
-      h += `<label class="xpin" title="Pinned points stay where they are under Circle, Relax and Space (F)">`
+      h += `<label class="xpin" title="Pinned points stay where they are when dragged or arranged by the tools (F)">`
         + `<input type="checkbox" data-pin${pinned ? " checked" : ""}> Pin${n > 1 ? " all" : ""}</label>`;
       h += `<div class="hint">${same(third) ? `${AXES[third]} ${fmtLdu(at[0][third])} on the print's plane · ` : ""}`
         + `Enter applies · Tab next · Esc closes${n > 1 && !XYZ.rel ? " · an empty field keeps each point's own" : ""}</div>`;
@@ -5363,9 +5366,10 @@ function alignSelected(how) {
     if (L < 1e-12) return err("The first two selected points are on the same spot: they don't make a line.");
     onto = (p) => { const s = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L; return [a[0] + s * dx, a[1] + s * dy]; };
   }
-  const touched = new Set();
+  const touched = new Set(), pins = pinSet();
   let stuck = 0;
   for (const t of pts.slice(how === "line" ? 2 : 1)) {
+    if (pins.has(pinKey(t.p))) continue;  // stays (#73)
     const want = onto(t.p), p = constrain(t.p, want);
     if (Math.hypot(p[0] - want[0], p[1] - want[1]) > 1e-3) stuck++;
     if (p[0] === t.p[0] && p[1] === t.p[1]) continue;
@@ -5740,10 +5744,12 @@ function xfTargets() {
 function xfStart(mode, dup = null) {
   const err = (m) => { $("err").textContent = m; };
   if (!VE.el || VE.draw || VE.bevel || VE.xf) return;
-  const pts = dup ? dup.targets : xfTargets();
-  if (!pts.length) return err(`${XF_NAME[mode]}: select points or lines first.`);
+  const all = dup ? dup.targets : xfTargets(), pins = pinSet();
+  if (!all.length) return err(`${XF_NAME[mode]}: select points or lines first.`);
+  const pts = dup ? all : all.filter((t) => !pins.has(pinKey(t.p)));  // pinned points stay (#73); a copy's never are
+  if (!pts.length) return err(PINNED);
   const st = texStretch(), sx = st && st[0] > 0 && st[1] > 0 ? st[0] / st[1] : 1;
-  const c = [pts.reduce((a, t) => a + t.p[0], 0) / pts.length, pts.reduce((a, t) => a + t.p[1], 0) / pts.length];
+  const c = [all.reduce((a, t) => a + t.p[0], 0) / all.length, all.reduce((a, t) => a + t.p[1], 0) / all.length];
   const u = unit() || 1;
   let m0 = VE.mouse;
   // Rotate and Scale measure from the middle: a start on it (or none) is moved off it
@@ -10085,7 +10091,7 @@ function revOrig() {
   if (!V.A.group) frame3d(g0);
   $("cap3dB").textContent = `LEGO's mould ${o.mould}` + (o.decoration ? ` with decoration ${o.decoration}` : "")
     + ` · lined up with the tracker part to ${o.residual} LDU`
-    + (o.turned ? `, turned ${o.turned}° about its axis to match the print (its shape fits as well either way)` : "");
+    + (o.turned ? `, turned ${o.turned}° about its axis ${o.turned_by_hand ? "by hand" : "to match the print (its shape fits as well either way)"}` : "");
   revMarks(V.B);
   draw3d();
 }
@@ -10356,6 +10362,9 @@ function revPanel() {
       + kv([["Element", esc(o.element)], ["Mould (design)", esc(o.mould)], ["Decoration", esc(o.decoration)],
             ["Lined up to", `<span class="${o.residual > 1 ? "bad" : ""}" title="Half of the mould's corners lie this near the tracker part or nearer">${o.residual} LDU</span>`]])
       + (o.residual > 1 ? `<div class="rnote warn">The two do not lie well on each other: this may not be the same part.</div>` : "")
+      + `<div class="rbtns" style="margin:6px 0"><button class="small" data-turn="-90" title="Turn LEGO's part a quarter to the left, seen from above, when it does not stand as the tracker part does. The print is compared again, and the turn is kept for this part">↺ 90°</button>
+          <button class="small" data-turn="90" title="Turn LEGO's part a quarter to the right, seen from above. The print is compared again, and the turn is kept for this part">↻ 90°</button>
+          ${o.turned_by_hand ? `<button class="small" data-turn="auto" title="Back to the turn found by itself">Undo turn</button><span class="muted">Turned ${o.turned}° by hand</span>` : ""}</div>`
       + Object.entries(o.placing || {}).map(([tex, p]) => {
           // where on the mould the print lies: the surface found, how well it agrees with the tracker part, and another by hand
           const pct = (a) => a == null ? "" : ` · ${Math.round(100 * a)}%`, cur = p.options.find((x) => x.id === p.choice);
@@ -10466,16 +10475,26 @@ $("revPart").onclick = (e) => {
   const b = e.target.closest("[data-site]"); if (!b || !REV.data) return;
   api("/api/review/page", { name: REV.name, site: b.dataset.site, part: REV.data.facts.part }).catch((x) => { $("err").textContent = x.message; });
 };
-$("revOrigBox").addEventListener("change", async (ev) => {
-  const sel = ev.target.closest("select[data-surface]");
-  if (!sel || !REV.data) return;
+async function revRefit(path, body) {  // LEGO's print on another surface, or its part turned: shown and compared again
   const name = REV.name;
   let d;
-  try { d = await api("/api/review/surface", { name, texture: sel.dataset.surface, choice: sel.value }); }
+  try { d = await api(path, { name, ...body }); }
   catch (e) { flashErr(e.message); return; }
   if (REV.name !== name) return;
+  d.original.main = REV.data.original.main;  // the preview colour's region (revColour) stays
   Object.assign(REV.data, d); REV.diff = null;
-  revOrig(); revPanel();
+  revOrig(); revMarks(V.A); revPanel(); revDiff();
+}
+$("revOrigBox").addEventListener("change", (ev) => {
+  const sel = ev.target.closest("select[data-surface]");
+  if (sel && REV.data) revRefit("/api/review/surface", { texture: sel.dataset.surface, choice: sel.value });
+});
+$("revOrigBox").addEventListener("click", async (ev) => {
+  const b = ev.target.closest("button[data-turn]"); if (!b || !REV.data) return;
+  const all = $("revOrigBox").querySelectorAll("button[data-turn]");
+  all.forEach((x) => { x.disabled = true; });  // one turn at a time
+  await revRefit("/api/review/turn", { by: b.dataset.turn === "auto" ? null : +b.dataset.turn });
+  all.forEach((x) => { x.disabled = false; });
 });
 async function revPick(body) {
   $("revPickMsg").textContent = "";
