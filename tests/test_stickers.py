@@ -577,6 +577,32 @@ def test_formed_back_that_does_not_fit_falls_back(tmp_path, with_backs):
     assert s.extra["back"] == "no LDraw back: no back for 3005"
 
 
+def _fold_under(up=0.0, tilt=0.0):
+    """The underside of _fold_back_text's back as triangles, up LDU higher, its far end tilt LDU lower."""
+    quads = np.array([[(-37.5, 0, -10), (12.25, 0, -10), (12.25, 0, 10), (-37.5, 0, 10)],
+                      [(12.25, 0, -10), (12.25, 25, -10), (12.25, 25, 10), (12.25, 0, 10)]], float)
+    quads[..., 1] += -up + tilt * (12.25 - quads[..., 0]) / 49.75
+    return np.array([q[k] for q in quads for k in ([0, 1, 2], [0, 2, 3])])
+
+
+def test_a_back_that_lies_on_the_part_is_not_moved_off_it(with_backs, monkeypatch):
+    """LEGO's 15068 is not LDraw's: its sticker is a good LDU off the back made for the part (#84)."""
+    with_backs({"3001b01.dat": _fold_back_text(np.eye(3))})
+    monkeypatch.setattr(stickers, "_host_tris", lambda part, lib: _fold_under())
+    name, R, t, res, _, _ = stickers.formed_back("3001", _fold_under(up=1.2))
+    assert name == "3001b01" and np.allclose(R, np.eye(3)) and not t.any()
+    assert stickers.BACK_FIT < res < stickers.BACK_OWN
+
+
+def test_a_back_moved_to_where_it_sinks_into_the_part_is_not_used(with_backs, monkeypatch):
+    with_backs({"3001b01.dat": _fold_back_text(np.eye(3))})
+    monkeypatch.setattr(stickers, "_host_tris", lambda part, lib: _fold_under(up=3, tilt=1))
+    assert "does not lie on 3001.dat" in stickers.formed_back("3001", _fold_under(up=3))
+    # the same place on a part it does lie on there
+    monkeypatch.setattr(stickers, "_host_tris", lambda part, lib: _fold_under(up=3))
+    assert np.allclose(stickers.formed_back("3001", _fold_under(up=3))[2], [0, -3, 0], atol=0.01)
+
+
 def test_repair_faces_drops_slivers_and_cuts_bad_quads():
     from tex2ldraw.ldraw_out import repair_faces
     lines = ["3 0 0 0 0 5 0 0.001 10 0 0",        # no area: its middle corner lies on the long edge

@@ -4,6 +4,10 @@ Each release's section is its release note: the release workflow puts the sectio
 for the version in `pyproject.toml` on the Releases page, and stops when there is none. Write it for the people
 downloading the app.
 
+## Unreleased
+
+- Formed stickers on LDraw's sticker backs stay on the part. On the curved slope 15068 the lower end of the sticker went into the part, and its folds did not line up with the part's ([#84](https://github.com/fhareide/tex2ldraw/issues/84)).
+
 ## 0.35.0
 
 A clearer left panel, and fixes for the first issues reported on 0.34.0.

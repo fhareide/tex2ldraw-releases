@@ -384,6 +384,8 @@ def own_part_text(faces, s: Surface, *, name: str, main_color: int | None = None
 # s\<part>bNN.dat for formed ones (bottom and sides only, in the part's frame).
 BACK_IOU = 0.97     # flat: outline overlap (intersection over union) to take a back
 BACK_FIT = 1.0      # formed: LDU, median distance of the back's underside from LEGO's
+BACK_OWN = 2.0      # formed: ... and for a back in its own place that lies on the part there
+BACK_OFF = 0.1      # formed: LDU, how far any of the back's underside may be off the part
 BACK_AREA = 0.15    # formed: underside areas this close (LDraw's are nominal, LEGO's often smaller)
 BACK_SNAP = 0.25    # flat: LDU, offsets of the back from the sticker's origin smaller than this are 0
 
@@ -1301,15 +1303,24 @@ def formed_back(part: str, lego: np.ndarray):
     """(name, R, t, fit, underside, side corners) of the LDraw back s\\<part>bNN.dat that lies where
     LEGO's placed underside (triangles in the part's frame) is, placed at P @ R + t; or why none.
     Each back is tried under the 24 axis turns, in its own place (t = 0: LEGO's sticker is often
-    a little off LDraw's part) and, where it does not fit there, moved onto LEGO's by median steps."""
+    a little off LDraw's part, and a back that lies on the part there stays) and, where it does not
+    fit there, moved onto LEGO's by median steps and from there onto the part: one that then
+    does not lie on it (LEGO's part curves differently, 15068) would sink into it, and is not used."""
+    from .lego_parts import _closest
     lib, names = _backs()
     cands = [n for n in sorted(names) if re.fullmatch(re.escape(part.lower()) + r"b\d\d", n)]
     cands = [(n, b) for n, b in ((n, _formed_parts(n, lib)) for n in cands) if b is not None]
     if not cands:
         return f"no back for {part}"
+    host = _host_tris(part, lib)
+    if host is not None and not len(host):
+        host = None
+
+    def lies(P):  # on the part, all of it (True when the part can't be read)
+        return host is None or float(_closest(P, host)[0].max()) < BACK_OFF
     lego = _solid(lego)
     lp, la = _samples(lego), _area(lego)
-    best, why = None, ""
+    best, why, off = None, "", ""
     for name, (under, _) in cands:
         ratio = _area(under) / la
         if abs(ratio - 1) > BACK_AREA:
@@ -1324,16 +1335,21 @@ def formed_back(part: str, lego: np.ndarray):
             fit = lambda t: max(_gap(P + t, lego), _gap(lp - t, U))
             t = np.zeros(3)
             res = fit(t)
-            if res >= BACK_FIT:  # not in its own place: moved onto LEGO's
-                t = _move_onto(P, lego, lp.mean(0) - P.mean(0))
+            if res >= BACK_FIT and not (host is not None and res < BACK_OWN and lies(P)):
+                t = _move_onto(P, lego, lp.mean(0) - P.mean(0))  # not in its own place
+                if host is not None:
+                    t = _move_onto(P, host, t)
                 res = fit(t)
+                if res < BACK_FIT and not lies(P + t):
+                    off = off or f"{name}.dat does not lie on {part}.dat where LEGO's sticker is"
+                    continue
             if best is None or res < best[0] - 1e-9:
                 best = (res, name, R, t)
     if best is None:
-        return why
+        return off or why
     res, name, R, t = best
-    if res >= BACK_FIT:
-        return f"{name}.dat fits {res:.1f} LDU"
+    if res >= (BACK_FIT if t.any() else BACK_OWN):
+        return off or f"{name}.dat fits {res:.1f} LDU"
     under, side = dict(cands)[name]
     return name, R, t, res, under, side
 
