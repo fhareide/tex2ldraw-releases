@@ -522,6 +522,19 @@ def import_brick(design: str, revision: str = "", overwrite: bool = False, studs
             "surfaces": brick.decoration_surfaces, "name": brick.partinfo.get("Name", "")}
 
 
+def import_revision(design: str, revision: str) -> str:
+    """Fetch one revision of a mould beside the one <design>.obj is of (revisions.py); its OBJ's path."""
+    from .lego_parts import rev_name
+    path = os.path.join(geomdump_dir(), "OBJ", f"{rev_name(design, revision)}.obj")
+    write_once(path, obj_text(read_mould(design, revision)), False)
+    return path
+
+
+def mould_revisions(design: str) -> list[str]:
+    """Every revision of a mould the Builder app has, oldest first."""
+    return list(lego.revisions("Bricks", design))
+
+
 def import_decoration(deco: str, revision: str = "", overwrite: bool = False) -> list[str]:
     """Download a decoration (newest revision when none is given) and write its textures."""
     revision = revision or latest_revision("Decorations", deco)
@@ -962,6 +975,26 @@ def _texture_elements(stamp: tuple) -> dict[str, str]:
                 # an element the catalogue knows the Rebrickable part of goes first
                 if k not in out or (not els.get(out[k], {}).get("part") and els.get(e.element, {}).get("part")):
                     out[k] = e.element
+    return out
+
+
+def texture_moulds(wait: bool = True) -> dict[str, dict[str, set[str]]]:
+    """Decoration texture (file name without .png, lower case) -> {mould: the revisions of it the
+    part index has the print on}. wait=False: {} until texture_elements has been built once."""
+    stamp = _index_stamp()
+    if not wait and _tex_els_ready.get("stamp") != stamp:
+        return {}
+    return _texture_moulds(stamp)
+
+
+@lru_cache(maxsize=2)
+def _texture_moulds(stamp: tuple) -> dict[str, dict[str, set[str]]]:
+    out: dict[str, dict[str, set[str]]] = {}
+    for ie in _by_mould(stamp)[0].values():
+        for p in ie.el.parts:
+            for tex, _rev, _surface in p.decoration:
+                if p.revision:
+                    out.setdefault(tex.lower(), {}).setdefault(p.design, set()).add(p.revision)
     return out
 
 

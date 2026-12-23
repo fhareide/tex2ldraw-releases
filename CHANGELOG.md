@@ -11,9 +11,12 @@ Fixes for the first issues reported on 0.34.0.
 - Fixed: pinned points moved when you dragged the line they are on (#73). They now stay put when you drag, Move, Rotate, Scale or Align; unpin them, or type a place in **Position**, to move them.
 - Fixed: strips of a print were missing when two of a mould's prints cover the same place, as on the half-round wall 24593 (#85). Such parts are fitted again when you open them.
 - Fixed: every print of a mould LDraw lacks could be saved with 0 faces, as on the wolf 6329 (#77). One print with a colour filling the space around its texture areas left the shared base empty. An empty base is made again when you open a print of the mould; prints already saved with no faces need saving again.
+- Fixed: a print could land in the wrong places when LEGO had since given the mould's mesh a new texture layout, as on the Mandalorian helmet 87610. Each print now goes on the mesh revision it was made for, with a shared base and files of its own (`87610-revl.dat`). Parts already saved from such prints need saving again.
+- New: **Mesh revision** under **Change fit…** puts a print on another revision of the mesh, if the automatic choice is wrong.
 
 Review:
 
+- Fixed: a print is compared on the mesh revision it was made for.
 - New: **↺ 90°** and **↻ 90°** turn LEGO's part when it does not stand as the tracker part does (#86). The print is compared again and the turn is kept for the part; **Undo turn** goes back.
 - Fixed: a tile printed nearly all over could be shown half a turn off (#86). LEGO's part is now turned there too.
 - New: a warning when a part's category is only "Minifig", which LDraw no longer uses, with the category its title suggests (#81).

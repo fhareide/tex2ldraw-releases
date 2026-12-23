@@ -1452,6 +1452,10 @@ body.review #views, body.review #textView, body.review #topbar > .mwrap { displa
           <input id="fitMeshFile" type="file" accept=".obj">
           <div class="hint" id="fitMeshMsg" style="margin-top:4px"></div>
         </div>
+        <div id="fitRevBox" style="display:none">
+          <b>Mesh revision</b> <select id="fitRev"></select>
+          <span class="hint" style="display:block;margin:4px 0 8px">LEGO reworks a mould's mesh now and then, sometimes with a new texture layout. Pick another when this print lands in the wrong places. It counts for this print only.</span>
+        </div>
         <b class="fitAutoOnly">Original part</b>
         <span class="hint fitAutoOnly">The OBJ the original geometry and the print's UVs are taken from.</span>
         <input id="fitObjQ" type="search" placeholder="OBJ name or mould name">
@@ -1856,13 +1860,22 @@ function addPart(p) {
   const o = document.createElement("option"); o.value = p.design; o.textContent = p.label;
   $("part").prepend(o);
 }
+// A print can be for another revision of its mould's mesh, which the server finds out when it is
+// opened: it is on that one's part from then on, in the project too.
+const baseDesign = (d) => /^custom-/.test(d || "") ? d : String(d || "").replace(/-rev[a-z0-9]+$/, "");
+function settled(name, design) {
+  const items = ((P.data && P.data.items) || []).filter((it) => it.textures.some((t) => t.name === name));
+  for (const it of items) it.design = design;
+  for (const t of [S.items[name], ...items.flatMap((it) => it.textures)]) if (t) { t.design = design; delete t.unsettled; }
+  return design;
+}
 async function selectImage(ref, design) {
   T.edits = {}; T.base = {}; S.mirrorAreas = {};
   const t0 = S.items[ref] || {};
-  if (t0.auto && !S.parts.some((p) => p.design === design)) {
+  if (t0.unsettled || (t0.auto && !S.parts.some((p) => p.design === design))) {
     try {
       const j = await fitJob("/api/autopart", { design, image: ref }, `Fitting design ${design} to its original geometry`);
-      if (j) { addPart(j.part); t0.partners = j.partners; if (j.base_made) loadFamilies(); }
+      if (j) { addPart(j.part); design = settled(ref, j.design); t0.partners = j.partners; if (j.base_made) loadFamilies(); }
       else $("err").textContent = "Fitting cancelled: open the print again to fit it.";
     } catch (e) { $("err").textContent = e.message; }
   }
@@ -2176,8 +2189,8 @@ function showFit() {
   $("fitMsg").textContent = f.original ? (f.override === "original" ? f.reason
     : `${f.reason}, so the part is built from the original geometry.`)
     : `${f.reason} · ${pct(f.coverage)} of the print on it`;
-  $("fitObjMsg").textContent = `Original part: ${f.stem}${f.source_name ? ` (${f.source_name})` : ""}`
-    + (f.stem_override ? " — your choice" : "");
+  $("fitObjMsg").textContent = `Original part: ${baseDesign(f.stem)}${f.source_name ? ` (${f.source_name})` : ""}`
+    + (f.revision ? ` · mesh revision ${f.revision}` : "") + (f.stem_override ? " — your choice" : "");
   $("fitDetails").textContent = (f.tried || []).map((t) => `${t.part}.dat${t.subdivide ? " (subdivided)" : ""}: `
     + (t.error || `${pct(t.coverage)}, fit residual ${t.residual} LDU`)).join("\n") || "No LDraw part was tried.";
 }
@@ -2186,7 +2199,7 @@ $("fitMore").onclick = () => { const d = $("fitDetails"); d.style.display = d.st
 
 /* Both sides are picked the same way: a debounced search over a list of options, with the
    automatic choice (and, for LDraw, the original geometry) always on top. */
-const FIT = { stem: null, ldraw: null, custom: false, obj: null };
+const FIT = { stem: null, ldraw: null, custom: false, obj: null, rev: "", was: "" };
 const fitOpt = (v, nm, sub, tag, sel) => `<div class="opt${sel ? " sel" : ""}" data-v="${esc(v ?? "")}">`
   + `<div><div class="nm">${esc(nm)}</div><div class="sub">${esc(sub)}</div></div>`
   + (tag ? `<span class="src">${esc(tag)}</span>` : "<span></span>") + "</div>";
@@ -2239,10 +2252,40 @@ $("fitEdit").onclick = () => {
   $("fitObjQ").value = ""; $("fitLdrQ").value = "";
   $("fitDlgMsg").textContent = FIT.custom ? "The part keeps its name and what you drew on its prints."
     : "Both sides are applied together; leave either on Automatic to let the fit choose it.";
-  showObjs(); showLdraws();
+  showObjs(); showLdraws(); showRevs();
   $("fitDlg").showModal();
 };
-$("fitApply").onclick = () => { $("fitDlg").close(); if (FIT.custom) return refitCustom(); refit(FIT.ldraw, FIT.stem, ["X", "Y", "Z"].map((a) => +$("fitTurn" + a).value)); };
+const fitPins = () => JSON.stringify([FIT.ldraw, FIT.stem, ["X", "Y", "Z"].map((a) => $("fitTurn" + a).value)]);
+async function showRevs() {
+  const image = S.image;
+  FIT.rev = $("fitRev").value = ""; FIT.was = fitPins(); $("fitRevBox").style.display = "none";
+  if (FIT.custom) return;
+  const r = await api("/api/original/revisions?image=" + encodeURIComponent(image)).catch(() => ({ revisions: [] }));
+  if (S.image !== image || r.revisions.length < 2) return;
+  $("fitRev").innerHTML = `<option value="">Automatic (${esc(r.auto || r.library)})</option>`
+    + r.revisions.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
+  $("fitRev").value = FIT.rev = r.chosen || "";
+  $("fitRevBox").style.display = "";
+}
+// Another mesh revision makes the print another design: it is opened again on that one's part.
+async function setRevision(revision) {
+  const image = S.image, key = S.pkey, design = currentPart().design;
+  const pins = fitPins() === FIT.was ? {} : { ldraw: FIT.ldraw, stem: FIT.stem, turn: ["X", "Y", "Z"].map((a) => +$("fitTurn" + a).value) };
+  flushItemSave();
+  try {
+    const j = await fitJob("/api/autopart/override", { design, image, revision, ...pins },
+      revision ? `Fitting the print to mesh revision ${revision}` : "Fitting the print to its own mesh revision",
+      { cancel: false, hint: "Fitted once for this choice: switching back to it later is instant." });
+    const i = S.parts.findIndex((x) => x.design === j.design);
+    if (i >= 0) S.parts[i] = j.part; else addPart(j.part);
+    settled(image, j.design);
+    V.origFor = null; ASM.ldraw = {};
+    $("err").textContent = "";
+    if (key) await openItem(key); else await selectImage(image, j.design);
+    loadList(); loadFamilies();
+  } catch (e) { $("err").textContent = e.message; }
+}
+$("fitApply").onclick = () => { $("fitDlg").close(); if (FIT.custom) return refitCustom(); if ($("fitRev").value !== FIT.rev) return setRevision($("fitRev").value); refit(FIT.ldraw, FIT.stem, ["X", "Y", "Z"].map((a) => +$("fitTurn" + a).value)); };
 $("fitAuto").onclick = () => refit(null, null);
 
 // A custom part's LDraw part and, when another was picked, its mesh (releases #53)
@@ -6719,6 +6762,8 @@ const itemColor = (it, v) => (it && it.color_code != null ? it.color_code : v &&
 // keeping the colours and placement chosen for the image; the name and title go back to the part's.
 function upgradeSettings(it, s) {
   const p = S.parts.find((x) => x.design === it.design);
+  if (s && p && s.part !== it.design && baseDesign(s.part) === baseDesign(it.design))  // now on another mesh revision
+    s = { ...s, part: it.design, mirrorAreas: {} };
   if (!s || s.part !== "custom" || (s.sides && Object.keys(s.sides).length) || !p || !p.kind || flatKind(p.kind)) return s;
   const t = it.textures.find((x) => x.name === s.image) || itemTex(it);
   const face = p.faces.includes(t.face) ? t.face : p.faces[0];
@@ -6877,11 +6922,11 @@ async function fitCompanions() {
   const asm = asmData();
   for (const [slot] of SLOTS) {
     const it = asmItem(asm[slot]), t = it && it.textures[0];
-    if (!t || !t.auto || S.parts.some((p) => p.design === it.design) || ASM.tried.has(it.design)) continue;
-    ASM.tried.add(it.design);  // a design that cannot be fitted is not tried on every redraw
+    if (!t || !(t.unsettled || (t.auto && !S.parts.some((p) => p.design === it.design))) || ASM.tried.has(t.name)) continue;
+    ASM.tried.add(t.name);  // a design that cannot be fitted is not tried on every redraw
     try {
       const j = await fitJob("/api/autopart", { design: it.design, image: t.name }, `Fitting ${it.name || it.label} to its original geometry`);
-      if (j) addPart(j.part);
+      if (j) { addPart(j.part); settled(t.name, j.design); }
     } catch (e) { $("err").textContent = e.message; }
   }
 }
@@ -8048,8 +8093,9 @@ async function saveFamily(f) {
   const rows = [];
   try {
     for (const it of items) {  // a design of the family not fitted yet
-      if (!S.parts.some((p) => p.design === it.design)) {
-        try { addPart((await api("/api/autopart", { design: it.design, image: itemTex(it).name })).part); } catch (e) { /* reported below */ }
+      const t = itemTex(it);
+      if (t.unsettled || !S.parts.some((p) => p.design === it.design)) {
+        try { const j = await api("/api/autopart", { design: it.design, image: t.name }); addPart(j.part); settled(t.name, j.design); } catch (e) { /* reported below */ }
       }
     }
     for (const [i, it] of items.entries()) {

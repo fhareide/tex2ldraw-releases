@@ -38,7 +38,7 @@ from functools import lru_cache
 import numpy as np
 
 from . import config, lego_parts, progress
-from .lego_parts import TEX, PartSpec, _merge_cells, _plain, _shoelace, design_number
+from .lego_parts import TEX, PartSpec, _merge_cells, _plain, _shoelace, design_number, real_part, without_rev
 
 ITEMS_DATA = os.path.join(os.path.dirname(__file__), "data", "design_items.json")
 MIN_COVER = 0.6  # least share of every print an automatically chosen LDraw part must take
@@ -89,6 +89,9 @@ def obj_stems(design: str) -> list[str]:
 
 def _stems(design: str, known: dict, printed: dict) -> list[str]:
     from .ldd import design_of, obj_stem as ldd_stem
+    base = without_rev(design)
+    if base != design:  # another revision's mesh of the mould (revisions.py)
+        return [s + design[len(base):] for s in _stems(base, known, printed)]
     mould = design_of(design)
     if mould:  # ldd-3626, not 3626: LDD's own geometry of a mould the other sources may have too
         return [ldd_stem(mould)]
@@ -100,7 +103,7 @@ def mould_numbers(design: str, stem: str) -> tuple[str, ...]:
     """Other numbers the mould is known by, to try as LDraw parts. LDD lists them per mould,
     so an LDD design has them, and so does any design whose OBJ the user pinned to an LDD one."""
     from .ldd import part_numbers
-    return part_numbers(design) or part_numbers(stem)
+    return part_numbers(without_rev(design)) or part_numbers(without_rev(stem))
 
 
 def obj_stem(design: str) -> str | None:
@@ -156,6 +159,7 @@ def rebrickable_info(design: str) -> dict | None:
     """
     from . import rebrickable
     from .ldraw_lib import find_file
+    design = without_rev(design)
     try:
         e = rebrickable.resolve(design)
     except Exception as ex:  # noqa: BLE001 - offline or refused key: fall back to the bundled data
@@ -169,6 +173,7 @@ def rebrickable_info(design: str) -> dict | None:
 def design_name(design: str) -> str | None:
     """Rebrickable's part name when connected (cache only, no network), else the bundled one."""
     from . import rebrickable
+    design = without_rev(design)
     e = rebrickable.info(design)
     return (e or {}).get("name") or items().get(design, {}).get("name")
 
@@ -240,7 +245,17 @@ def overrides() -> dict:
     except (OSError, ValueError):
         return {}
     found = {d: _override(v) for d, v in (raw or {}).items()}
-    return {d: o for d, o in found.items() if o["ldraw"] or o["stem"] or any(o["turn"])}
+    # a mesh revision's own "automatic" counts too: without one it takes the mould's (pins)
+    return {d: o for d, o in found.items() if o["ldraw"] or o["stem"] or any(o["turn"]) or without_rev(d) != d}
+
+
+def pins(design: str) -> dict:
+    """What the user has pinned for a design. Prints of another mesh revision (revisions.py) follow
+    the mould's LDraw part and turn until they are given their own; the OBJ is the revision's."""
+    o = overrides()
+    if design in o:
+        return o[design]
+    return {"ldraw": None, "turn": NO_TURN, **o.get(without_rev(design), {}), "stem": None}
 
 
 def check_ldraw(design: str, part: str) -> str:
@@ -249,7 +264,7 @@ def check_ldraw(design: str, part: str) -> str:
     if not find_file(part + ".dat"):
         raise FileNotFoundError(f"{part}.dat is not in the LDraw library")
     other = lego_parts.BY_PART.get(part)
-    if other and other.design != design:
+    if other and other.design != without_rev(design):  # a revision's prints are kept apart (real_part)
         raise ValueError(f"{part}.dat is already the part for design {design_number(other.design)}; "
                          "one LDraw part can only carry one design's prints")
     return part
@@ -276,7 +291,7 @@ def set_override(design: str, ldraw: str | None = None, stem: str | None = None,
     if stem:
         check_stem(stem)
     o = overrides()
-    if ldraw or stem or any(turn):
+    if ldraw or stem or any(turn) or without_rev(design) != design:
         o[design] = {"ldraw": ldraw, "stem": stem, **({"turn": list(turn)} if any(turn) else {})}
     else:
         o.pop(design, None)
@@ -582,7 +597,7 @@ def fit_part(design: str, stem: str, faces: tuple, title: str, root: str, overri
     from .geomdump import load_obj, obj_path
     kind = "auto" + re.sub(r"\W", "", design.lower())
     spec = PartSpec(design, kind, stem, title, faces, dump=stem, turn=tuple(turn))
-    numbers = (stem, design_number(design), *aliases)
+    numbers = (without_rev(stem), design_number(design), *aliases)
     tried, found = [], None
     if override == ORIGINAL:
         reason = "Built from the original geometry (your choice)"
@@ -607,12 +622,15 @@ def fit_part(design: str, stem: str, faces: tuple, title: str, root: str, overri
             reason += " (Rebrickable's LDraw part)"
     if found:
         spec, entry = found
+        chosen = spec.part
+        spec = replace(spec, part=chosen + design[len(without_rev(design)):])  # real_part gives it back
     else:
         from . import bases
+        chosen = None
         with progress.share(0.0 if override == ORIGINAL else 1 - ORIGINAL_SHARE / slots, 1.0,
                             "Building the part from its original geometry"):
             entry = fit_original(spec, load_obj(obj_path(stem, root)), bases.load(stem))
-    entry["fit"] = {"tried": tried, "chosen": spec.part if found else None, "reason": reason,
+    entry["fit"] = {"tried": tried, "chosen": chosen, "reason": reason,
                     "override": override, "stem": stem, "turn": list(turn)}
     return spec, entry
 
@@ -622,7 +640,7 @@ _FACES: dict = {}  # design -> {face: example texture}, as last passed to ensure
 
 def _protect(part) -> str | None:
     """The part's places kept plain, as a cached fit records them (None: none)."""
-    z = lego_parts.PROTECTED.get(str(part or "").lower())
+    z = lego_parts.PROTECTED.get(str(without_rev(part) or "").lower())
     return json.dumps(z) if z else None
 
 
@@ -635,7 +653,7 @@ def ensure(design: str, faces: dict[str, str]) -> PartSpec | None:
         _FACES[design] = faces
     if design in lego_parts.BY_DESIGN:
         return lego_parts.BY_DESIGN[design]
-    pinned = overrides().get(design) or {"ldraw": None, "stem": None, "turn": NO_TURN}
+    pinned = pins(design)
     stem = pinned["stem"] or obj_stem(design)  # the user's OBJ wins over the one found by number
     if stem is None:
         return None
@@ -660,7 +678,7 @@ def ensure(design: str, faces: dict[str, str]) -> PartSpec | None:
         aliases = mould_numbers(design, stem)
         # the title is not in the key: it is no part of the fit, and Rebrickable may name
         # the mould better than it did when the fit was cached
-        title = (design_name(design) or design_title(design) or design_title(stem)
+        title = (design_name(design) or design_title(without_rev(design)) or design_title(without_rev(stem))
                  or f"Design {design_number(design)}")
         # stem is in the key, so pinning a different OBJ refits on its own
         key = {"version": VERSION, "stem": stem, "faces": [list(f) for f in fobj], "root": os.path.abspath(root),
@@ -675,7 +693,7 @@ def ensure(design: str, faces: dict[str, str]) -> PartSpec | None:
         if not override:
             progress.done(0, "Asking Rebrickable which LDraw part it is")
         rb = None if override else rebrickable_info(design)
-        if not override and not (rb and rb.get("ldraw_found")) and stem != design_number(design):
+        if not override and not (rb and rb.get("ldraw_found")) and without_rev(stem) != design_number(design):
             # a 112... design filed under its item number (11206842 is 35319): Rebrickable knows that one
             rb = rebrickable_info(stem) or rb
         prefer = tuple(rb.get("ldraw_found") or ()) if rb else ()
@@ -747,10 +765,11 @@ def fit_report(design: str) -> dict | None:
     fit = entry.get("fit", {})
     stem = fit.get("stem") or spec.dump
     source = obj_sources().get(stem, ("", ""))[0]
-    return {**fit, "original": bool(entry.get("original")), "stem": stem,
+    from .revisions import mesh_revision
+    return {**fit, "original": bool(entry.get("original")), "stem": stem, "revision": mesh_revision(stem),
             "source": source, "source_name": SOURCES.get(source, ""),
-            "stem_override": (overrides().get(design) or {}).get("stem"),
-            "turn": list((overrides().get(design) or {}).get("turn") or NO_TURN),
+            "stem_override": pins(design)["stem"],
+            "turn": list(pins(design)["turn"]),
             "coverage": {f: fd["coverage"] for f, fd in entry["faces"].items()}}
 
 

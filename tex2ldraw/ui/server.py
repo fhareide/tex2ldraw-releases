@@ -26,7 +26,7 @@ from collections import OrderedDict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
-from .. import __version__, assembly, builder_app, config, errlog, flatparts, ldd, lego, net, plain, progress, project, rebrickable, stickers, symmetry
+from .. import __version__, assembly, builder_app, config, errlog, flatparts, ldd, lego, net, plain, progress, project, rebrickable, revisions, stickers, symmetry
 from ..batch import NAME_RE, TILES
 from ..colors import candidate_colors, load_ldconfig, srgb_to_lab
 import numpy as np
@@ -181,20 +181,21 @@ class App:
         self._files = sorted(self._dirs)
         # each file's lower-case name, name match and design, read once for the list's searches
         self._rows = []
+        # (a print of another revision of its mould's mesh has a design of its own: revisions.py)
         for f in self._files:
             m = NAME_RE.match(f)
-            self._rows.append((f, f.lower(), m, m.group(3) if m else self._stickers[f].design if f in self._stickers else None))
+            self._rows.append((f, f.lower(), m, revisions.design_for(f)[0] if m
+                               else self._stickers[f].design if f in self._stickers else None))
         self._rows_gen += 1
         # (decoration, index, design, face) -> file, to find the other side of a torso/head
         self._by_key = {}
         self._faces: dict = {}  # design -> {face: an example texture}, for parts fitted on first use
         self._decos: dict = {}  # decoration -> {design the textures name: [files]}, for the part search
-        for f in self._files:
-            m = NAME_RE.match(f)
+        for f, _low, m, design in self._rows:
             if m:
                 d, i, g, face = m.groups()
                 self._by_key[(d, i, g, face.capitalize())] = f
-                self._faces.setdefault(g, {}).setdefault(face.capitalize(), f)
+                self._faces.setdefault(design, {}).setdefault(face.capitalize(), f)
                 self._decos.setdefault(d, {}).setdefault(g, []).append(f)
         with self._lock:
             self._cache.clear()
@@ -286,6 +287,12 @@ class App:
                 for c in sorted(self.colors.values(), key=lambda c: c.code)]
 
     @staticmethod
+    def _rev_label(part: str) -> str:
+        """A part for the lists: "87610 (mesh revision L)" for the one of another mesh revision."""
+        base = lego_parts.without_rev(part)
+        return part if base == part else f"{base} (mesh revision {part[len(base) + 4:].upper()})"
+
+    @staticmethod
     def _part_entry(d: str) -> dict:
         from .. import autoparts
         p, faces = CURVED_PARTS[d]
@@ -303,11 +310,11 @@ class App:
         spec = lego_parts.BY_DESIGN.get(d)
         atlas = [f for f, o in (spec.faces if spec else ())
                  if all(autoparts.PLAIN_RE.match(object_name(k)) for k in o.split("+"))]
-        return {"design": d, "part": p, "kind": next(iter(faces.values())).split("-")[0],
+        return {"design": d, "part": lego_parts.real_part(p), "kind": next(iter(faces.values())).split("-")[0],
                 "faces": list(faces), "atlas": atlas, "title": PART_TITLES.get(p, p), "custom": custom,
                 "slot": assembly.slot_for_design(d), "fit": fit,
                 "mirror": bool(spec and spec.dump),  # Mirror on part needs the part's own mesh (api_mirrorpx)
-                "label": f"{'Custom: ' if custom else ''}{p} {PART_TITLES.get(p, p)} ({' + '.join(f.lower() for f in faces)}){auto}"}
+                "label": f"{'Custom: ' if custom else ''}{App._rev_label(p)} {PART_TITLES.get(p, p)} ({' + '.join(f.lower() for f in faces)}){auto}"}
 
     def api_siblings(self, q):
         """The Library's other textures of the same print as {image} (its decoration number:
@@ -369,21 +376,51 @@ class App:
         from .. import autoparts
         if body.get("job"):
             return self._progress_job(lambda: self.api_autopart({**body, "job": False}))
-        design = body["design"]
+        image = os.path.basename(body.get("image") or "")
+        design = lego_parts.without_rev(body["design"])
         if self._fetchable(design):
             progress.done(0, "Fetching its mould from the LEGO Builder app")
             if not self._fetch_mould(design):
                 raise FileNotFoundError(f"The mould of design {design} is not on this computer, and the LEGO Builder app "
                                         f"has none of {', '.join(autoparts.obj_stems(design))}")
+        design = self._settle(image, design)
         if design not in CURVED_PARTS and not autoparts.ensure(design, self._faces.get(design, {})):
             raise FileNotFoundError(f"no original geom OBJ for design {design}")
         made = self._ensure_base(design)
-        return {"part": self._part_entry(design), "partners": self._partners(body.get("image") or "", design),
-                "base_made": made}
+        return {"part": self._part_entry(design), "partners": self._partners(image, design),
+                "design": design, "base_made": made}
+
+    def _settle(self, image: str, design: str) -> str:
+        """The design a print is fitted as: `design`, or that of another revision of its mould's mesh
+        (revisions.py). The mould's other prints are settled along, so a shared base is made of
+        those that belong on it. One that can't be settled (offline) is fitted as before."""
+        if not revisions.may_differ(design):
+            return design
+        progress.done(0, "Looking up the mesh revision of the print")
+        changed, failed = False, None
+        for f, _low, m, now in sorted((r for r in self._rows if r[2] and r[2].group(3) == design),
+                                      key=lambda r: r[0] != image):  # the one asked for first
+            got, settled = revisions.design_for(f, wait=True)
+            if not settled and not failed:
+                try:
+                    got = revisions.settle(f)
+                except Exception as e:  # noqa: BLE001 - offline, or gone from the Builder app
+                    failed = e
+                    print(f"mesh revision of {f}: {type(e).__name__}: {e}")
+            changed |= got != now
+        if changed:
+            self.reload()
+        return revisions.design_for(image, wait=True)[0] if revisions.design_in(image) == design else design
+
+    def api_revisions(self, q):
+        """The mesh revisions a print can be put on, for Change fit ({image}: revisions.listing)."""
+        return revisions.listing(q.get("image", [""])[0])
 
     def _fit_later(self, files) -> None:
         """Fit the designs of newly imported textures in the background, so they open at once."""
-        designs = sorted({m.group(3) for f in files if (m := NAME_RE.match(f))})
+        # by design, or the file where its mesh revision is not looked up yet
+        designs = sorted({g if settled else f for f in files if NAME_RE.match(f)
+                          for g, settled in [revisions.design_for(f)]})
         with self._lock:
             self._fit_queue += [d for d in designs if d not in self._fit_queue]
             if self._fit_worker and self._fit_worker.is_alive():
@@ -400,6 +437,8 @@ class App:
                 if not self._fit_queue:
                     return
                 design = self._fit_queue.pop(0)
+            if design.endswith(".png"):
+                design = self._settle(design, revisions.design_in(design))
             if design in lego_parts.BY_DESIGN or not self._auto(design):
                 continue
             try:
@@ -436,7 +475,7 @@ class App:
         from .. import bases
         try:
             fam = self._family(design)
-            if fam and bases.missing(fam["stem"]):
+            if fam and (bases.missing(fam["stem"]) or self._base_mixed(fam["stem"])):
                 progress.restart("Making the shared base of its mould")
                 with progress.no_cancel():
                     self.api_base_freeze({"design": design, "auto": True})
@@ -445,8 +484,19 @@ class App:
             print(f"shared base for {design}: {e}")
         return False
 
+    def _base_mixed(self, stem: str) -> bool:
+        """Whether a base made on its own counts prints that belong on another revision of the mesh
+        (made before those were told apart): their patches are in the wrong places."""
+        from .. import bases
+        b = bases.load(stem) or {}
+        rev = lambda name: name[len(lego_parts.without_rev(name)):]
+        return bool(b.get("auto")) and any(
+            rev(revisions.design_for(p["texture"])[0] or "") != rev(stem) for p in b.get("prints", []))
+
     def api_autopart_override(self, body):
         """Pin a design's fit ({design, ldraw, stem}) and return it like api_autopart.
+        With "revision" ("" for automatic), first the mesh revision of the print {image}, which can
+        make it another design; the rest is then only pinned when it is given.
 
         ldraw: the LDraw part to cut the print into, "original" for the OBJ itself.
         stem: the OBJ the original geometry comes from, named as api_original_search names it.
@@ -456,6 +506,12 @@ class App:
         if body.get("job"):
             return self._progress_job(lambda: self.api_autopart_override({**body, "job": False}))
         design = body["design"]
+        if "revision" in body:
+            progress.done(0, "Fetching the mesh revision")
+            design = revisions.choose(os.path.basename(body["image"]), body["revision"])
+            self.reload()
+            if "ldraw" not in body:
+                return self.api_autopart({**body, "design": design})
         if design not in self._faces:
             raise FileNotFoundError(f"no textures for design {design}")
         autoparts.ensure(design, self._faces[design])  # its faces, in case it was never opened
@@ -463,7 +519,7 @@ class App:
             raise FileNotFoundError(f"no original geom OBJ for design {design}")
         with self._lock:
             self._cache.clear()
-        return self.api_autopart(body)
+        return self.api_autopart({**body, "design": design})
 
     def api_ldraw_search(self, q):
         """LDraw parts for the override box: by number, then by words of the title."""
@@ -588,8 +644,9 @@ class App:
         m = NAME_RE.match(f)
         if not m or design not in CURVED_PARTS:
             return {}
-        return {face: self._by_key[(m.group(1), m.group(2), design, face)]
-                for face in CURVED_PARTS[design][1] if (m.group(1), m.group(2), design, face) in self._by_key}
+        g = m.group(3)
+        return {face: self._by_key[(m.group(1), m.group(2), g, face)]
+                for face in CURVED_PARTS[design][1] if (m.group(1), m.group(2), g, face) in self._by_key}
 
     def api_custom_inspect(self, body):
         """The objects in an OBJ the user picked, to choose which carry the print."""
@@ -714,11 +771,12 @@ class App:
             from .. import autoparts
             p = flatparts.real(CURVED_PARTS[design][0])
             auto = " · autoconverted" if not design.startswith("custom-") and autoparts.is_original(p) else ""
-            return f"{p} {PART_TITLES.get(p, p)}{auto}"
+            return f"{App._rev_label(p)} {PART_TITLES.get(p, p)}{auto}"
         if self._auto(design, objs):
             from .. import autoparts, lego_parts as lp
             name = autoparts.design_name(design)
-            return f"{lp.design_number(design)}{' ' + name if name else ''} (fitted when opened)"
+            number = self._rev_label(lp.design_number(design) + design[len(lp.without_rev(design)):])
+            return f"{number}{' ' + name if name else ''} (fitted when opened)"
         if self._fetchable(design, objs):
             from .. import autoparts, lego_parts as lp
             name = autoparts.design_name(design)
@@ -756,11 +814,15 @@ class App:
             return self._sticker_item(f)
         if m is None:
             m = NAME_RE.match(f)
-            design = m.group(3) if m else None
+        settled = True
+        if m:
+            design, settled = revisions.design_for(f)
         auto = self._auto(design, objs) or self._fetchable(design, objs)  # either way the page asks api_autopart
         known = design in TILES or design in CURVED_PARTS or auto
         item = {"name": f, "design": design, "tile": design in TILES, "known": known, "auto": auto,
                 "print": self._print_description(m.group(1)) if m else ""}
+        if not settled:  # the page asks api_autopart, which finds the mesh revision it is for
+            item["unsettled"] = True
         el, part, ldraw = self._tex_part(f)
         if el:  # its element (for the part's picture), and the LDraw part when known (the page asks for the rest)
             item.update(element=el, rb=part)
@@ -1158,14 +1220,22 @@ class App:
             raise ValueError("no project open")
         return self.project
 
+    @staticmethod
+    def _item_design(it: dict) -> str:
+        """The design a project part is fitted as: the one in its textures' names, or that of the
+        mesh revision they are for. The project file keeps the former."""
+        tex = next((t for t in it.get("textures") or [] if NAME_RE.match(t)), None)
+        return revisions.design_for(tex)[0] if tex else it.get("design") or ""
+
     def _item_view(self, it: dict) -> dict:
         p = self.project
         d = {k: it.get(k) for k in ("key", "decoration", "design", "element", "name", "color", "part", "source",
                                     "settings", "export")}
-        d["slot"] = assembly.slot_for_design(it.get("design"), it.get("name"))
+        d["design"] = self._item_design(it)
+        d["slot"] = assembly.slot_for_design(d["design"], it.get("name"))
         d["color_code"] = self._color_by_name.get(_color_key(it.get("color") or ""))
         d["state"] = p.state(it)
-        d["label"] = self._part_label(it.get("design") or None)
+        d["label"] = self._part_label(d["design"] or None)
         d["textures"] = [self._tex_item(f) for f in it["textures"] if f in self._dirs]
         d["missing_textures"] = [f for f in it["textures"] if f not in self._dirs]
         # the LDraw part the library has for it ("" none), when known: the page asks for the rest
@@ -1962,7 +2032,7 @@ class App:
         a = patternable.adapted(spec, path, body.get("author") or config.load().get("author", ""))
         if not a or not a["files"]:
             raise ValueError("Nothing to move: " + ("; ".join(sorted({x["why"] for x in a["left"]})) if a else "no print is cut off"))
-        folder = os.path.join(body.get("out_dir") or self.out_dir, f"{spec.part} adapted base")
+        folder = os.path.join(body.get("out_dir") or self.out_dir, f"{lego_parts.real_part(spec.part)} adapted base")
         written = []
         for name, text in a["files"].items():
             rel = os.path.join("parts", *re.split(r"[\\/]", name))
@@ -2324,7 +2394,7 @@ class App:
                 words.append(f"Set {re.sub(r'-1$', '', it['source'])}")
             if it.get("part"):
                 words.append(f"Rebrickable {it['part']}")
-        base_part = flatparts.real(base_part)
+        base_part = lego_parts.real_part(flatparts.real(base_part))
         cat = h.get("category")
         return PartHeader(title=body.get("title") or "", author=body.get("author") or cfg.get("author", ""),
                           username=cfg.get("ldraw_user", ""), license=cfg.get("license") or config.LICENSE,
@@ -2572,7 +2642,8 @@ class App:
             return None
         job = jobs[0]
         m = NAME_RE.match(os.path.basename(job.get("image") or ""))
-        spec = lego_parts.BY_DESIGN.get(m.group(3)) if m else None
+        design = revisions.design_for(m.group(0))[0] if m else None
+        spec = lego_parts.BY_DESIGN.get(design)
         entry = lego_parts.AUTO.get(spec.part) if spec else None
         side = job["surface"].split("-")[1] if "-" in job.get("surface", "") else ""
         obj = next((o for f, o in spec.faces if f.lower() == side), None) if spec else None
@@ -2591,8 +2662,8 @@ class App:
             path, opt, q, res, _ = self._result(job)
         cells = res.surface.cells
         objs = load_obj(obj_path(spec.dump))
-        prints = [os.path.join(self._dirs.get(f, self.textures), f) for f in self._files
-                  if (fm := NAME_RE.match(f)) and fm.group(3) == m.group(3) and fm.group(4).lower() == side]
+        prints = [os.path.join(self._dirs.get(f, self.textures), f) for f, _low, fm, g in self._rows
+                  if fm and g == design and fm.group(4).lower() == side]
         base = bases.load(fd.get("base"))
         info = {}
         if base:
@@ -2704,8 +2775,8 @@ class App:
             return None
         stem = spec.dump
         items = [it for it in (self.project.items if self.project else [])
-                 if it.get("design") and self._design_stem(it["design"]) == stem]
-        designs = {design} | {it["design"] for it in items} | {
+                 if it.get("design") and self._design_stem(self._item_design(it)) == stem]
+        designs = {design} | {self._item_design(it) for it in items} | {
             d for d, s in lego_parts.BY_DESIGN.items() if s.dump == stem and (lego_parts.AUTO.get(s.part) or {}).get("original")}
         owner = {t: it["key"] for it in items for t in it.get("textures", [])}
         prints = [{"texture": f, "path": os.path.join(self._dirs[f], f), "place": None,  # an atlas print lies on the UVs as it is
@@ -2733,7 +2804,7 @@ class App:
             return {"families": []}
         by_stem: dict = {}
         for it in self.project.items:
-            d = it.get("design")
+            d = self._item_design(it) if it.get("design") else None
             stem = self._design_stem(d) if d else None
             if stem:
                 by_stem.setdefault(stem, []).append(it)
@@ -2741,12 +2812,12 @@ class App:
         out, made = [], []
         seen = lambda d: d in lego_parts.BY_DESIGN or os.path.exists(os.path.join(autoparts.cache_dir(), f"{d}.json"))
         for stem, its in by_stem.items():
-            fitted = [it["design"] for it in its if seen(it["design"])]
+            fitted = [d for it in its if seen(d := self._item_design(it))]
             if not fitted:  # never opened: not fitted yet, and listing it is no reason to
                 continue
             try:
                 fam = self._family(fitted[0])
-                if fam and bases.missing(stem):  # fitted before bases were made on their own
+                if fam and (bases.missing(stem) or self._base_mixed(stem)):  # fitted before bases were made on their own
                     self._ensure_base(fitted[0])
                     made.append(stem)
             except Exception as e:  # noqa: BLE001 - one mould that cannot be fitted hides only itself
@@ -3350,7 +3421,8 @@ class App:
         from .. import autoparts, geomdump
         name = os.path.basename(body.get("image") or "")
         m = NAME_RE.match(name)
-        design = body.get("design") if str(body.get("design") or "").startswith("custom-") else (m.group(3) if m else None)
+        design = body.get("design") if str(body.get("design") or "").startswith("custom-") else (
+            revisions.design_for(name)[0] if m else None)
         if not design:
             return {"available": False, "reason": "No design ID in the file name"}
         custom = design.startswith("custom-")
@@ -3368,8 +3440,9 @@ class App:
         elif part:
             try:
                 pose = {"tilt_x": spec.tilt_x, "mirror_x": spec.mirror_x, "turn": tuple(spec.turn)} if spec else {}
-                objs, res = geomdump.part_mesh(stem, part + ".dat", root, **pose)
-                label += f", fitted to {part}.dat ({res:.2f} LDU)"
+                plain_name = lego_parts.real_part(part)
+                objs, res = geomdump.part_mesh(stem, plain_name + ".dat", root, **pose)
+                label += f", fitted to {plain_name}.dat ({res:.2f} LDU)"
                 aligned = True
             except Exception as e:  # no LDraw library or part: show it unaligned
                 label += f", not aligned ({type(e).__name__})"
@@ -3392,7 +3465,7 @@ class App:
             deco, idx = m.group(1), m.group(2)
             for f in self._files if name in self._files else [name]:
                 fm = NAME_RE.match(f)
-                if fm and fm.group(1) == deco and fm.group(2) == idx and fm.group(3) == design:
+                if fm and fm.group(1) == deco and fm.group(2) == idx and fm.group(3) == m.group(3):
                     faces[f[len(f"{deco}_{idx}_"):-4].lower()] = f
                     for face, obj in (spec.faces if spec else ()):
                         if face.lower() == fm.group(4).lower():
@@ -3545,7 +3618,7 @@ def make_handler(app: App):
                          "/api/builder/job": app.api_builder_job, "/api/builder/partsearch": app.api_builder_partsearch,
                          "/api/builder/part": app.api_builder_part, "/api/ldraw/search": app.api_ldraw_search,
                          "/api/ldd/designs": app.api_ldd_designs, "/api/ldd/decos": app.api_ldd_decos,
-                         "/api/original/search": app.api_original_search, "/api/photo/parts": app.api_photo_parts, "/api/rebrickable": app.api_rebrickable,
+                         "/api/original/search": app.api_original_search, "/api/original/revisions": app.api_revisions, "/api/photo/parts": app.api_photo_parts, "/api/rebrickable": app.api_rebrickable,
                          "/api/families": app.api_families, "/api/plain/parts": app.api_plain_parts,
                          "/api/review/parts": app.api_review_parts, "/api/review/facts": app.api_review_facts}.get(u.path)
                 if route:
@@ -3632,7 +3705,7 @@ def _reveal(path: str) -> None:
 
 def _mould_of(design: str) -> str:
     """The mould number Rebrickable knows a texture design by: 11003626 -> 3626 (others as they are)."""
-    design = str(design or "")
+    design = lego_parts.without_rev(str(design or ""))
     return str(int(design[2:])) if len(design) == 8 and design.startswith("11") and design.isdigit() else design
 
 

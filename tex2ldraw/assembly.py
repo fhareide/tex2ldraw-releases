@@ -53,17 +53,17 @@ HEADWEAR = re.compile(r"^(minifig(ure)?,?\s+)?(hat|cap|helmet|hair|headdress|hea
 def slot_for_design(design: str | None, name: str | None = None) -> str | None:
     """The slot a printed design fills (11003815 -> "hips"; a cap -> "hat"), None for anything
     not on a minifig. name: the piece's own name, for headwear not fitted yet."""
-    from . import autoparts
+    from . import autoparts, lego_parts
     from .surfaces import CURVED_PARTS
     entry = CURVED_PARTS.get(design or "")
     if entry:
-        slot = BY_PART.get(entry[0])
+        slot = BY_PART.get(lego_parts.real_part(entry[0]))
         if slot:
             return slot.id
         report = autoparts.fit_report(design) or {}
         if report.get("chosen") and HEADWEAR.match(autoparts.ldraw_title(report["chosen"])):
             return "hat"
-    item = autoparts.items().get(design or "", {}).get("name", "")
+    item = autoparts.items().get(lego_parts.without_rev(design or ""), {}).get("name", "")
     return "hat" if any(n and HEADWEAR.match(n) for n in (name, item)) else None
 
 

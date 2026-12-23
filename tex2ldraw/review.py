@@ -43,6 +43,7 @@ import numpy as np
 
 from . import builder_app, config, geomdump, lego, library, net, progress, rebrickable
 from .ldraw_lib import STUD_RE, Flat, flatten_text
+from .lego_parts import rev_name
 
 TRACKER = "https://library.ldraw.org"
 FILE_URL = TRACKER + "/library/unofficial/{rel}"      # a file as the tracker has it now
@@ -479,21 +480,31 @@ def mould_obj(design: str, revision: str = "") -> str:
     all round, 105708) lands in the wrong place with it; such a one is used only when LEGO's
     can't be fetched."""
     have = geomdump.obj_path(design, os.path.join(cache_dir(), "GeomDump"))
-    if have:
+    if have and _of_revision(have, revision):
         return have
     library = geomdump.obj_path(design)
-    if library and _both_uv_sets(library):
+    if library and _both_uv_sets(library) and _of_revision(library, revision):
         return library
+    own = rev_name(design, revision) if have or library and _both_uv_sets(library) else design
+    if own != design and (at := geomdump.obj_path(own, os.path.join(cache_dir(), "GeomDump"))):
+        return at  # a revision the mould's OBJ is not of: a print is laid out for its own
     try:
         revision = revision or builder_app.latest_revision("Bricks", design)
         brick = lego.brick(design, revision, _cache("bundles", f"bricks_{design}_{revision}.bundle"))
     except Exception:  # noqa: BLE001 - offline or gone: the Library's is better than none
-        if library:
-            return library
+        if have or library:
+            return have or library
         raise
-    path = os.path.join(cache_dir(), "GeomDump", "OBJ", f"{design}.obj")
+    path = os.path.join(cache_dir(), "GeomDump", "OBJ", f"{own}.obj")
     builder_app.write_once(path, builder_app.obj_text(brick), True)
     return path
+
+
+def _of_revision(path: str, revision: str) -> bool:
+    """Whether an OBJ is of the revision asked for, or of any when none is or the OBJ does not say."""
+    with open(path, encoding="utf-8", errors="replace") as f:
+        m = re.match(r"# \w+;(\w+) from the LEGO Builder app", f.readline())
+    return not revision or not m or m.group(1) == revision
 
 
 def _both_uv_sets(path: str) -> bool:

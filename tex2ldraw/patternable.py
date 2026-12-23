@@ -93,7 +93,7 @@ def polygons(part: str, faces: tuple[str, ...] = ()) -> list[dict]:
 
 def _meshes(spec, entry: dict) -> dict:
     from .geomdump import part_mesh
-    meshes, _ = part_mesh(spec.dump or lego_parts.design_number(spec.design), spec.part + ".dat", config.geomdump_dir(),
+    meshes, _ = part_mesh(spec.dump or lego_parts.design_number(spec.design), lego_parts.real_part(spec.part) + ".dat", config.geomdump_dir(),
                           search=bool(entry.get("search")), tilt_x=spec.tilt_x, mirror_x=spec.mirror_x, turn=tuple(spec.turn))
     return meshes
 
@@ -121,7 +121,7 @@ def _held(spec, image: str, _stamp: float, search: bool, _subs: tuple) -> dict:
     alpha = np.asarray(Image.open(image).convert("RGBA"))[..., 3] / 255.0
     h, w = alpha.shape
     held, files = [], {}
-    for p in polygons(spec.part, tuple(f for f, _ in spec.faces)):
+    for p in polygons(lego_parts.real_part(spec.part), tuple(f for f, _ in spec.faces)):
         poly, area = p["poly"], 0.0
         for half in ([poly] if len(poly) == 3 else [poly[[0, 1, 2]], poly[[0, 2, 3]]]):
             face = judge(half, lego_parts.AGREE)

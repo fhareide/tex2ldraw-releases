@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from dataclasses import dataclass, replace
 from functools import lru_cache
 
@@ -89,7 +90,27 @@ def design_number(design_id: str) -> str:
     """
     if design_id.startswith("custom-"):
         return design_id[len("custom-"):]
-    return str(int(design_id[2:]))
+    return str(int(without_rev(design_id)[2:]))
+
+
+# A mould's prints made for another revision of its mesh are a design, an OBJ and a part of their
+# own (revisions.py), each named with the revision behind it: 11087610-revl, 87610-revl.obj.
+_REV = re.compile(r"-rev[a-z0-9]+$")
+
+
+def rev_name(name: str, revision: str) -> str:
+    return f"{name}-rev{revision.lower()}"
+
+
+def without_rev(name):
+    """The design, OBJ stem or part without its mesh revision."""
+    return _REV.sub("", name) if isinstance(name, str) and not name.startswith("custom-") else name
+
+
+def real_part(part):
+    """The LDraw part behind a part name: a revision's prints on the library's 3846 are kept apart as
+    "3846-revb". A part built from the original geometry has only its own name, and keeps it."""
+    return part if AUTO.get(part, {}).get("original") else without_rev(part)
 
 
 # --- run time ---------------------------------------------------------------------

@@ -335,6 +335,7 @@ def test_prints_fetches_the_mould_of_a_print_that_has_none_on_disk(settings, mon
     monkeypatch.setattr(builder_app, "import_brick", import_brick)
     app = _parts_app()
     app._faces = {design: {"Front": "1_0_VME_x_Front_1.png"}}
+    app._rows = []
     app._ensure_base, app._part_entry, app._partners = lambda d: False, lambda d: {"design": d}, lambda image, d: []
     assert App._fetchable(design) and not App._auto(design)
     assert "mould fetched when opened" in app._part_label(design)

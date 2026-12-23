@@ -29,7 +29,7 @@ import os
 import re
 import threading
 from collections import OrderedDict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cached_property, lru_cache
 
 import numpy as np
@@ -708,7 +708,7 @@ def surface_for(name: str, texture_path: str | None = None, *, projection: str =
 @lru_cache(maxsize=32)
 def _refit(kind: str, root: str) -> dict:
     spec = lego_parts.BY_KIND[kind]
-    return {spec.part: lego_parts.fit(spec, root)}
+    return {spec.part: lego_parts.fit(replace(spec, part=lego_parts.real_part(spec.part)), root)}
 
 
 def _lego_part_surface(kind: str, side: str, projection: str, together: bool = False) -> Surface:
@@ -719,7 +719,7 @@ def _lego_part_surface(kind: str, side: str, projection: str, together: bool = F
         from . import config
         from .geomdump import obj_path
         root = config.geomdump_dir()
-        if obj_path(lego_parts.design_number(spec.design), root):
+        if obj_path(spec.dump or lego_parts.design_number(spec.design), root):
             return lego_parts.surface(kind, face, _refit(kind, root), f"Original geom UVs (refit, {spec.design})",
                                       together=together)
     return lego_parts.surface(kind, face, together=together)

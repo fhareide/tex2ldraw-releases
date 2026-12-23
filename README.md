@@ -41,6 +41,14 @@ is what the print is cut into, or **Original geometry** to build it from the
 OBJ. Leave either on Automatic to let the fit choose it. Your choices are kept
 in the settings folder (`autoparts/overrides.json`) and each refits on its own.
 
+LEGO reworks a mould's mesh now and then, sometimes with a new texture layout. A
+print made for a revision laid out differently from the mould's OBJ gets that
+revision's mesh, fetched when it is opened, and is a part of its own: 87610 for
+revision L is `87610-revl.dat`, with its own shared base (`revisions.py`). **Mesh
+revision** in the same dialog overrides the choice for one print
+(`autoparts/revisions.json`). The torso, the head, the tiles and the parts listed
+above have one mapping for every revision.
+
 **Custom parts**: **+ Add parts → Import custom part** takes an image, a mesh
 or both. An image on its own is converted as a flat tile. A mesh is an OBJ with
 UVs, the objects that carry prints (each named as a face) and optionally an
