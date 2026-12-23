@@ -1,6 +1,7 @@
 """Shared base parts (bases.py): one clean part for every print of a mould LDraw lacks."""
 import numpy as np
-from PIL import Image
+import pytest
+from PIL import Image, ImageDraw
 
 from tex2ldraw import autoparts, bases, parts_split
 from tex2ldraw.geomdump import FaceMesh
@@ -115,3 +116,35 @@ def test_paint_clipping_a_corner_is_a_speck(tmp_path):
     dot = [i for i, p in enumerate(loose["patch"]["Shell"]) if p == 1]
     kept = bases.compute(objs, ["Shell"], prints, speck_px=8, edits={"Shell": {"add": dot}})
     assert [p["kept"] for p in kept["patches"]] == [False, True]
+
+
+def test_atlas_padding_is_no_print(tmp_path):
+    """One colour laid round every UV island clips the triangles at their edges (issue #77): it does
+    not join the mould into one patch, which is then left out as a speck with every print on it."""
+    objs = grid()
+    uv = objs["Shell"].uvs
+    uv[:] = 0.3 + uv * 0.4  # the island fills the middle of the texture
+    image = Image.new("RGBA", (400, 400), (190, 190, 190, 255))
+    ImageDraw.Draw(image).rectangle((122, 122, 277, 277), fill=(0, 0, 0, 0))
+    ImageDraw.Draw(image).rectangle((160, 160, 199, 199), fill=(20, 20, 20, 255))
+    p = tmp_path / "pad.png"
+    image.save(p)
+    prints = [{"texture": "pad", "path": str(p), "place": None}]
+    d = bases.compute(objs, ["Shell"], prints)
+    assert len(d["patches"]) == 1 and 0 < d["patches"][0]["tris"] < 40
+    # a print that covers its island and the texture round it is still one
+    Image.new("RGBA", (400, 400), (190, 190, 190, 255)).save(tmp_path / "all.png")
+    full = bases.compute(objs, ["Shell"], [{"texture": "all", "path": str(tmp_path / "all.png"), "place": None}])
+    assert full["share"] == pytest.approx(1.0)
+
+
+def test_an_empty_base_made_on_its_own_is_made_again(tmp_path, monkeypatch):
+    monkeypatch.setattr(bases, "bases_dir", lambda: str(tmp_path))
+    assert bases.missing("1")
+    keep = {"keys": ["Shell"], "patch": {"Shell": [-1, -1]}}
+    bases.save("1", {**keep, "auto": True})
+    assert bases.missing("1")
+    bases.save("1", {**keep, "auto": True, "padding": True})  # nothing is printed: not made over and over
+    assert not bases.missing("1")
+    bases.save("1", {**keep, "auto": False})
+    assert not bases.missing("1")

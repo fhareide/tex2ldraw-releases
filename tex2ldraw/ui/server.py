@@ -436,7 +436,7 @@ class App:
         from .. import bases
         try:
             fam = self._family(design)
-            if fam and not bases.load(fam["stem"]):
+            if fam and bases.missing(fam["stem"]):
                 progress.restart("Making the shared base of its mould")
                 with progress.no_cancel():
                     self.api_base_freeze({"design": design, "auto": True})
@@ -1874,7 +1874,8 @@ class App:
                                                      bool(body.get("backs", True)))
                 surface, pad = prepare_surface(surface, w, h)
             else:
-                surface = surface_for(surf, path, projection=body.get("projection", "lego"))
+                surface = surface_for(surf, path, projection=body.get("projection", "lego"),
+                                      together=bool(body.get("_together")))
                 lay = self._unrolled(path, surface, body) if body.get("unroll") else None
                 if lay is not None:  # the print laid out again in one piece per area (unroll.py)
                     path, surface = lay.image, lay.surface
@@ -2352,7 +2353,7 @@ class App:
             from ..autoparts import region_colors
             groups, sides, part, first, colors, facets, drop = [], set(), None, None, {}, [], []
             for job in body["jobs"]:
-                path, opt, q, res, job_pad = self._result(job)
+                path, opt, q, res, job_pad = self._result({**job, "_together": len(body["jobs"]) > 1})
                 if not res.symmetry:  # the print as the faces are made from it, for its texture
                     tex_jobs.append((job["surface"].split("-")[1], path, opt, job_pad, res))
                 path = self.image_path(job["image"])  # the print itself, also when it was unrolled
@@ -2745,7 +2746,7 @@ class App:
                 continue
             try:
                 fam = self._family(fitted[0])
-                if fam and not bases.load(stem):  # fitted before bases were made on their own
+                if fam and bases.missing(stem):  # fitted before bases were made on their own
                     self._ensure_base(fitted[0])
                     made.append(stem)
             except Exception as e:  # noqa: BLE001 - one mould that cannot be fitted hides only itself
@@ -2995,7 +2996,8 @@ class App:
                                  "speck_share": draft["speck_share"],
                                  "edits": draft["edits"], "share": draft["share"], "mirror": draft["mirror"],
                                  "prints": [{"texture": p["texture"], "place": p.get("place"), "used": p.get("used", True)}
-                                            for p in draft["prints"]], "auto": bool(body.get("auto"))})
+                                            for p in draft["prints"]], "auto": bool(body.get("auto")),
+                                 "padding": True})  # made without atlas padding (bases.missing)
         with progress.share(0.2, 1.0), progress.no_cancel():
             self._refit(fam)
         with self._lock:

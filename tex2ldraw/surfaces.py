@@ -682,11 +682,13 @@ PROJECTIONS = ("lego", "classic", "geomdump")
 
 
 def surface_for(name: str, texture_path: str | None = None, *, projection: str = "lego",
-                geomdump: str | None = None) -> Surface:
-    """The surface for a texture under the chosen projection (see the module doc)."""
+                geomdump: str | None = None, together: bool = False) -> Surface:
+    """The surface for a texture under the chosen projection (see the module doc). together: the
+    part's other prints are on it too, so where two lie on each other only one takes the triangles
+    (lego_parts.judging)."""
     kind, side = name.split("-")
     if kind in lego_parts.BY_KIND:
-        return _lego_part_surface(kind, side, projection)
+        return _lego_part_surface(kind, side, projection, together)
     if projection == "geomdump" and texture_path:
         from . import config
         ref = texture_object(os.path.basename(texture_path))
@@ -709,7 +711,7 @@ def _refit(kind: str, root: str) -> dict:
     return {spec.part: lego_parts.fit(spec, root)}
 
 
-def _lego_part_surface(kind: str, side: str, projection: str) -> Surface:
+def _lego_part_surface(kind: str, side: str, projection: str, together: bool = False) -> Surface:
     """Parts without a hand-made surface only have LEGO's mapping; geomdump refits it live."""
     spec = lego_parts.BY_KIND[kind]
     face = next(f for f, _ in spec.faces if f.lower() == side)
@@ -718,5 +720,6 @@ def _lego_part_surface(kind: str, side: str, projection: str) -> Surface:
         from .geomdump import obj_path
         root = config.geomdump_dir()
         if obj_path(lego_parts.design_number(spec.design), root):
-            return lego_parts.surface(kind, face, _refit(kind, root), f"Original geom UVs (refit, {spec.design})")
-    return lego_parts.surface(kind, face)
+            return lego_parts.surface(kind, face, _refit(kind, root), f"Original geom UVs (refit, {spec.design})",
+                                      together=together)
+    return lego_parts.surface(kind, face, together=together)

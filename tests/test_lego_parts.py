@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw
 
 from tex2ldraw import lego_parts
 from tex2ldraw.colors import load_ldconfig
-from tex2ldraw.ldraw_lib import flatten_part, flatten_text
+from tex2ldraw.ldraw_lib import find_file, flatten_part, flatten_text
 from tex2ldraw.ldraw_out import face_lines, part_text
 from tex2ldraw.pipeline import Options, convert, prepare_surface
 from tex2ldraw.score import mesh_check
@@ -359,3 +359,27 @@ def test_collapse_plain_keeps_a_subfile_beside_cut_cells_inlined():
                           {"ref": away, "tris": [far, far + 1], "lines": ["2 24 2"]}]
     _, lines, drop = lego_parts.collapse_plain(faces, surf)
     assert beside[0] not in lines and away[0] in lines and drop == ["2 24 2"]
+
+
+def test_a_print_lying_on_another_keeps_its_triangles():
+    """Two print objects on the same place (24593's front and the Shell under it, issue #85): the one
+    made for its print takes every triangle there, and the other still has them all printed alone."""
+    if not find_file("3005.dat"):
+        pytest.skip("needs the LDraw library")
+    from tex2ldraw.geomdump import FaceMesh
+    whole = flatten_part("3005.dat").tris
+    n = lego_parts._normals(whole)
+    side = whole[(n[:, 2] < -0.9) & (np.abs(whole[..., 2] + 10).max(1) < 1e-6)]
+    assert len(side)
+    uvs = np.stack([(side[..., 0] + 10) / 20, 1 - side[..., 1] / 24], -1)
+    # alternately nearer and further than the other: nearest alone gave every other triangle away
+    off = np.where(np.arange(len(side)) % 2, 0.04, -0.04)[:, None, None] * [0, 0, 1.0]
+    meshes = {"VME_1_Front": FaceMesh(side + [0, 0, 0.02], uvs), "Shell": FaceMesh(side + off * 0.5, uvs)}
+    spec = lego_parts.PartSpec("1", "t1", "3005", "t", (("Paint", "Shell"), ("Front", "VME_1_Front")))
+    e = lego_parts._fit_aligned(spec, meshes, 0.0, 1.2)
+    assert e["faces"]["Front"]["triangles"] == len(side) and e["faces"]["Paint"]["triangles"] == 0
+    assert e["alone"]["Paint"]["faces"]["Paint"]["triangles"] == len(side)
+    assert e["faces"]["Paint"]["coverage"] > 0.9 and "Front" not in e["alone"]
+    data = {"3005": e}
+    count = lambda faces: len([l for l in lego_parts.base_lines("3005", faces, data) if l[:2] in ("3 ", "4 ")])
+    assert count({"paint"}) == count({"front"}) == count({"front", "paint"}) < count(set())

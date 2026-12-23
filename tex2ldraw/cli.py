@@ -236,7 +236,7 @@ def _run_surface(a: argparse.Namespace, opt: Options, t0: float) -> dict:
     groups, sub_groups, stats, drop = [], [], {}, []
     main = a.main_color if a.main_color is not None else a.part_color
     for i, (img, surf) in enumerate(jobs):
-        res = convert(img, opt, surface_for(surf, img, projection=a.projection))
+        res = convert(img, opt, surface_for(surf, img, projection=a.projection, together=len(jobs) > 1))
         cells = res.surface.cells
         label = surf.split("-")[1].capitalize() + f" pattern from {os.path.basename(img)}"
         if res.symmetry:

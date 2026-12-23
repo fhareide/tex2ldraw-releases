@@ -37,6 +37,7 @@ SPECK_PX = 8  # a patch no print paints more texture px of than this is a speck,
 # island's edge clips the next triangles (LEGO's atlases bleed on purpose), at most ~12% of them
 # on 24111, where the real areas are 54% and more
 SPECK_SHARE = 0.2
+PADDING = 0.05  # one colour over at least this share of the texture can be atlas padding (without_padding)
 
 
 def bases_dir() -> str:
@@ -58,6 +59,13 @@ def load(stem: str | None) -> dict | None:
     except (OSError, ValueError):
         return None
     return data if data.get("version") == VERSION and data.get("patch") else None
+
+
+def missing(stem: str) -> bool:
+    """Whether a mould still needs its base made: it has none, or one made on its own came out
+    empty (before 0.34.1 atlas padding could do that), which saves every print with no faces."""
+    data = load(stem)
+    return not data or bool(data.get("auto")) and not data.get("padding") and not any(p >= 0 for ids in data["patch"].values() for p in ids)
 
 
 def stamp(stem: str | None) -> str | None:
@@ -169,6 +177,41 @@ def painted_px(uvs: np.ndarray, opaque: np.ndarray) -> np.ndarray:
     return out
 
 
+def without_padding(image: str, place, opaque: np.ndarray, uvs: np.ndarray, share: float = SPECK_SHARE) -> np.ndarray:
+    """opaque without the atlas padding some textures carry: one colour laid round every UV island,
+    which clips the triangles along all their edges and would join the whole mould into one patch
+    (the wolf 6329's 1083681, issue #77). A connected area of one colour is padding when it is
+    large, lies mostly off the UV triangles, and covers little of those it touches."""
+    from .lego_parts import uv_area
+    from .palette import load_image
+    from .pipeline import place_pattern
+    rgb, alpha = load_image(image)
+    if place:
+        rgb, alpha = place_pattern(rgb, alpha, *place)
+    h, w = opaque.shape
+    on = np.zeros((h, w), np.uint8)
+    for t in uvs:
+        cv2.fillPoly(on, [np.round(np.c_[t[:, 0] * w, (1 - t[:, 1]) * h] * 16).astype(np.int32)], 1, shift=4)
+    solid = alpha >= 128
+    code = np.where(solid, (np.asarray(rgb).astype(np.int64) >> 3) @ np.array([1024, 32, 1]), -1)
+    vals, n = np.unique(code[solid], return_counts=True)
+    out = opaque
+    for v in vals[n >= PADDING * h * w]:
+        _, lab, st, _ = cv2.connectedComponentsWithStats((code == v).astype(np.uint8), connectivity=4)
+        for k in np.flatnonzero(st[:, cv2.CC_STAT_AREA] >= PADDING * h * w):
+            area = lab == k
+            if k == 0 or (area & (on > 0)).sum() * 2 > area.sum():
+                continue
+            got = painted_px(uvs, area)
+            room = uv_area(uvs) * w * h
+            if got.sum() < share * room[got > 0].sum():
+                # with its anti-aliased rim, but not where another colour is
+                rim = cv2.dilate(area.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+                other = cv2.dilate((solid & ~rim).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+                out = out & (~rim | other)
+    return out
+
+
 _PAINTED: dict = {}  # (image, its mtime, placement, UVs) -> painted_px, so a draft redoes only what changed
 
 
@@ -179,7 +222,7 @@ def painted(image: str, place, uvs: np.ndarray) -> np.ndarray:
     if key not in _PAINTED:
         if len(_PAINTED) > 512:
             _PAINTED.clear()
-        _PAINTED[key] = painted_px(uvs, placed_alpha(image, key[2]))
+        _PAINTED[key] = painted_px(uvs, without_padding(image, key[2], placed_alpha(image, key[2]), uvs))
     return _PAINTED[key]
 
 

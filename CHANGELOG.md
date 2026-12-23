@@ -9,6 +9,8 @@ downloading the app.
 Fixes for the first issues reported on 0.34.0.
 
 - Fixed: pinned points moved when you dragged the line they are on (#73). They now stay put when you drag, Move, Rotate, Scale or Align; unpin them, or type a place in **Position**, to move them.
+- Fixed: strips of a print were missing when two of a mould's prints cover the same place, as on the half-round wall 24593 (#85). Such parts are fitted again when you open them.
+- Fixed: every print of a mould LDraw lacks could be saved with 0 faces, as on the wolf 6329 (#77). One print with a colour filling the space around its texture areas left the shared base empty. An empty base is made again when you open a print of the mould; prints already saved with no faces need saving again.
 
 Review:
 

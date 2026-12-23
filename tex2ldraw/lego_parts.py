@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import json
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 
 import numpy as np
@@ -104,13 +104,16 @@ def stored() -> dict:
         return json.load(f)
 
 
-def surface(kind: str, face: str, data: dict | None = None, label: str = "Original projection"):
+def surface(kind: str, face: str, data: dict | None = None, label: str = "Original projection",
+            together: bool = False):
+    """The print surface of a face; together: printed with the part's other faces (surfaces.surface_for)."""
     from .surfaces import Cell, Surface
     spec = BY_KIND[kind]
     entry = (data or AUTO.get(spec.part) and AUTO or stored()).get(spec.part)
     if entry is None or face not in entry["faces"]:
         raise KeyError(f"no fitted original projection for {spec.part} {face}; run python -m bench.fit_lego_parts")
-    fd = entry["faces"][face]
+    alone = None if together else (entry.get("alone") or {}).get(face)
+    fd = (alone or entry)["faces"][face]
     cells = [Cell(np.array(c["poly"], float), np.array(c["affine"], float), bool(c["flip"]), c.get("parent", -1),
                   patch=c.get("patch", -1))
              for c in fd["cells"]]
@@ -187,6 +190,8 @@ def base_lines(part: str, faces: set[str], data: dict | None = None,
     colors: {OBJ object: LDraw colour} for an original part's lines from those objects
     (a multi-colour mould's regions, autoparts.region_colors); the rest stay 16."""
     entry = (data or AUTO.get(part) and AUTO or stored())[part]
+    if len(faces) == 1:  # printed alone, over triangles another print takes when both are there
+        entry = next((e for f, e in (entry.get("alone") or {}).items() if f.lower() in faces), entry)
     out = _colored(entry["common"], entry.get("common_obj"), colors)
     for face, fd in entry["faces"].items():
         key = "fill" if face.lower() in faces else "plain"
@@ -369,6 +374,8 @@ AGREE = 0.6   # a triangle takes the print when LEGO's mesh there faces its way:
 # those sharing a corner with it): where LDraw's mesh cuts across a crease that LEGO's follows (a wig's
 # locks, 1987), the two face up to 70 degrees apart on the very same surface
 MEND_AGREE = 0.3
+LEVEL = 0.25  # LDU: two print objects as far from a triangle all over, to this, lie on each other there
+LOST = 0.1   # a face losing this share of its triangles to one lying on it is fitted alone as well
 MEND_ROUND = 0.6
 
 # Places on an LDraw part that never take print, whatever LEGO's texture has there: upright
@@ -397,9 +404,13 @@ def judging(spec: PartSpec, meshes: dict, tol: float = 1.2) -> tuple:
     """(deco, whole, hollow, judge) for a part and LEGO's mesh lined up with it. deco: {face: (triangles,
     UVs, normals)} of the mesh's print triangles; whole: the LDraw part's triangles; judge(tri, least):
     the print face an LDraw triangle takes when LEGO's mesh there faces its way (cosine at least
-    `least`), or None; hollow fills with the triangles judge found turned into the part's hollow."""
+    `least`), or None; hollow fills with the triangles judge found turned into the part's hollow.
+    Where two print objects lie on each other (24593's front, on the Shell another print is on), the
+    one made for its print takes the triangle, not whichever is nearer by a hair (issue #85);
+    judge.lost has, per face, the triangles it would have taken but for that."""
     from .geomdump import joined
     deco = {}
+    plain_obj = {face: not obj.startswith("VME_") for face, obj in spec.faces}
     for face, obj in spec.faces:
         m = joined(meshes, obj)
         keep = np.linalg.norm(np.cross(m.tris[:, 1] - m.tris[:, 0], m.tris[:, 2] - m.tris[:, 0]), axis=1) > 1e-9
@@ -431,8 +442,8 @@ def judging(spec: PartSpec, meshes: dict, tol: float = 1.2) -> tuple:
                 hollow.append(tri)
                 return None
         samples = np.vstack([c, tri, (tri + np.roll(tri, -1, 0)) / 2])
-        best = None
-        for face, (dt, _, dn) in deco.items():
+        found = []
+        for i, (face, (dt, _, dn)) in enumerate(deco.items()):
             d, k = _closest(samples, dt)
             near = d < tol
             if not (near[0] or near.sum() >= 3):
@@ -440,11 +451,19 @@ def judging(spec: PartSpec, meshes: dict, tol: float = 1.2) -> tuple:
             agree = dn[k[near]] @ n
             if np.median(agree) < least:  # the print faces the same way as this triangle
                 continue
-            score = d[near].mean()
-            if best is None or score < best[0]:
-                best = (score, face)
-        return best[1] if best else None
+            found.append((float(d[near].mean()), plain_obj[face], i, face, d))
+        if not found:
+            return None
+        best = min(found, key=lambda f: f[:3])
+        level = [f for f in found if np.abs(f[4] - best[4]).max() < LEVEL]
+        if len(level) > 1:
+            best = min(level, key=lambda f: f[1:3])
+            for f in level:
+                if f is not best:
+                    judge.lost.setdefault(f[3], set()).add(np.round(tri, 3).tobytes())
+        return best[3]
 
+    judge.lost = {}
     return deco, whole, hollow, judge
 
 
@@ -514,8 +533,15 @@ def _fit_aligned(spec: PartSpec, meshes: dict, residual: float, tol: float) -> d
                        "plain": cut.plain.get(face, []), "fill": fill,
                        **({"with_print": cut.with_print[face]} if cut.with_print.get(face) else {}),
                        "triangles": len(tris), "coverage": round(cover, 3), **extra}
+    alone = {}
+    for face, obj in spec.faces if len(spec.faces) > 1 else ():
+        n = len(judge.lost.get(face, ()))
+        if n and n >= LOST * (n + faces[face]["triangles"]):  # its print alone still takes them all
+            one = _fit_aligned(replace(spec, faces=((face, obj),)), meshes, residual, tol)
+            alone[face] = {"common": one["common"], "faces": one["faces"]}
+            faces[face]["coverage"] = max(faces[face]["coverage"], one["faces"][face]["coverage"])
     return {"design": spec.design, "kind": spec.kind, "title": spec.title, "residual": round(residual, 3),
-            "common": cut.common, "faces": faces, **({"unpatternable": cut.kept} if cut.kept else {})}
+            "common": cut.common, "faces": faces, **({"alone": alone} if alone else {}), **({"unpatternable": cut.kept} if cut.kept else {})}
 
 
 def _one_colour(faces, surface, parents, printed, tol: float = 0.02) -> dict[int, int]:

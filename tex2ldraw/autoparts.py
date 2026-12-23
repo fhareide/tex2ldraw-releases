@@ -665,6 +665,8 @@ def ensure(design: str, faces: dict[str, str]) -> PartSpec | None:
         # stem is in the key, so pinning a different OBJ refits on its own
         key = {"version": VERSION, "stem": stem, "faces": [list(f) for f in fobj], "root": os.path.abspath(root),
                "override": override, "aliases": list(aliases)}
+        if len(fobj) > 1:  # fitted before prints lying on each other were told apart (issue #85): again
+            key["level"] = 1
         if any(pinned["turn"]):
             key["turn"] = list(pinned["turn"])
         from . import bases
