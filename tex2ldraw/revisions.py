@@ -8,9 +8,10 @@ fitted as a design of their own, <design>-rev<x>: own cells, own shared base, ow
 Prints of a revision laid out alike stay with the mould's OBJ.
 
 The part index says which revision a print goes on; the user can say otherwise per print
-(Change fit). Kept in <settings>/autoparts/revisions.json:
+(Change fit). Where the index names none, the print itself tells (guess). Kept in <settings>/autoparts/revisions.json:
   chosen   {"<decoration>_<design>": revision}   the user's
   prints   {"<decoration>_<design>": revision}   the index's, for starts before it is read
+  guessed  {"<decoration>_<design>": revision}   by the print, where the index names none
   layouts  {"<stem>": {"<revision>|<revision>": alike}}
 """
 from __future__ import annotations
@@ -28,6 +29,8 @@ from .lego_parts import rev_name, without_rev
 
 OFF = 0.02     # of the texture: a place this far from where the other mesh has it is laid out differently
 SHARE = 0.03   # of an object's surface that may be, before the layouts count as different
+CUT = 0.5      # of a print at the seams of its mould's own mesh, broken: it may be for another revision
+KINDS = ("chosen", "prints", "guessed", "layouts")
 _lock = threading.RLock()
 
 
@@ -44,14 +47,14 @@ def _load() -> dict:
     try:
         mark = (path, os.stat(path).st_mtime_ns)
     except OSError:
-        return {"chosen": {}, "prints": {}, "layouts": {}}
+        return {k: {} for k in KINDS}
     if _read[0] != mark:
         try:
             with open(path, encoding="utf-8") as f:
                 data = json.load(f)
         except (OSError, ValueError):
             data = {}
-        _read[:] = [mark, {k: dict(data.get(k) or {}) for k in ("chosen", "prints", "layouts")}]
+        _read[:] = [mark, {k: dict(data.get(k) or {}) for k in KINDS}]
     return _read[1]
 
 
@@ -155,6 +158,37 @@ def of_print(texture: str, stem: str, wait: bool = False) -> str | None:
     return mesh_revision(stem) if mesh_revision(stem) in revs else max(revs, key=lambda r: (len(r), r), default="")
 
 
+def _seams(texture: str, path: str, objs: dict) -> tuple[float, float, float]:
+    """How a print lies on a mesh: (LDU of it broken at the seams, the share of the print there that
+    is, the share of its pixels on the mesh)."""
+    faces = {"Paint": texture}
+    fobj = autoparts.second_uv_set(autoparts.face_objects(design_in(texture), faces, list(objs)), faces, objs)
+    m = geomdump.joined(objs, fobj[0][1])
+    broken, printed = autoparts.seam_breaks(path, m.tris, m.uvs)
+    return broken, broken / max(printed, 1e-9), autoparts.print_coverage(path, m.uvs)
+
+
+def guess(texture: str, stem: str) -> str:
+    """The revision a print is for where the part index names none (issue #67): that of the mould's
+    OBJ, unless its seams cut the print up there and clearly less on another revision."""
+    have, root = mesh_revision(stem), config.geomdump_dir()
+    path = autoparts._texture_path(texture)
+    if not path:
+        return have
+    broken, share, cover = _seams(texture, path, geomdump.load_obj(geomdump.obj_path(stem, root)))
+    if broken < autoparts.SEAM_LEAST or share < CUT:
+        return have
+    best, least = have, share - autoparts.SEAM_CLEAR
+    for rev in sorted(set(builder_app.mould_revisions(stem)) - {have}, key=lambda r: (len(r), r), reverse=True):
+        try:
+            _, s, c = _seams(texture, path, geomdump.load_obj(fetch(stem, rev)))
+        except (LookupError, KeyError, IndexError):  # gone, or without the print's surface
+            continue
+        if s < least and c >= cover / 2:  # one the print mostly misses has no seams to cut it
+            best, least = rev, s
+    return best
+
+
 def _pair(a: str, b: str) -> str:
     return "|".join(sorted((a, b)))
 
@@ -173,6 +207,8 @@ def design_for(texture: str, wait: bool = False) -> tuple[str | None, bool]:
         return design, True
     chosen = _load()["chosen"].get(key(texture))
     rev = chosen or of_print(texture, stem, wait)
+    if rev == "":  # the index names none
+        rev = _load()["guessed"].get(key(texture))
     if rev is None:
         return design, False
     if not rev or rev == have:
@@ -198,6 +234,12 @@ def settle(texture: str) -> str | None:
         _store("prints", key(texture), rev)
     if settled:
         return design
+    if not rev:
+        rev = guess(texture, stem)
+        _store("guessed", key(texture), rev)
+        design, settled = design_for(texture)
+        if settled:
+            return design
     path = fetch(stem, rev)
     if not chosen:
         root = config.geomdump_dir()
@@ -239,7 +281,7 @@ def listing(texture: str) -> dict:
     have = mesh_revision(stem)
     if not have or (autoparts.overrides().get(design) or {}).get("stem"):
         return {"revisions": []}
-    auto = of_print(texture, stem, wait=True) or ""
+    auto = of_print(texture, stem, wait=True) or _load()["guessed"].get(key(texture), "")
     chosen = _load()["chosen"].get(key(texture), "")
     known = {have, auto, chosen} - {""}
     known |= {r for moulds in builder_app.texture_moulds().values() for r in moulds.get(stem, ())}

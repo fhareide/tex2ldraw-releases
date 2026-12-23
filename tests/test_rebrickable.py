@@ -198,3 +198,19 @@ def test_texture_design_opens_as_its_mould():
     from tex2ldraw.ui.server import _mould_of
     assert _mould_of("11003626") == "3626" and _mould_of("11098138") == "98138"
     assert _mould_of("3626") == "3626"
+
+
+def test_a_mould_with_another_number_than_its_texture_opens_its_print(monkeypatch):
+    """The helmet 42861's textures are of design 208696, which is no part anywhere (issue #67)."""
+    from types import SimpleNamespace as NS
+    from tex2ldraw import builder_app
+    from tex2ldraw.ui.server import App, _mould_of
+    tex = "1003652_0_VME_11208696_3DP_Paint_1"
+    el = NS(el=NS(element="6252233", decoration="1003652", parts=[NS(design="42861", decoration=[(tex, "A", "")])]))
+    monkeypatch.setattr(builder_app, "_by_mould", lambda stamp: ({"6252233": el}, {"42861": [el]}))
+    monkeypatch.setattr(builder_app, "_index_stamp", lambda: ("issue 67",))
+    monkeypatch.setattr(builder_app, "catalog", lambda: NS(elements={"6252233": {"part": "42861pat0001pr0001"}}))
+    for design in ("11208696", "11208696-reve"):
+        look = App.api_rebrickable_open({"design": design, "decoration": "1003652", "look": True})
+        assert look == {"part": "42861pat0001pr0001", "mould": "42861"}
+    assert _mould_of("11003626") == "3626"  # not in the index: its own number, as ever

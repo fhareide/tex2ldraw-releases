@@ -998,6 +998,23 @@ def _texture_moulds(stamp: tuple) -> dict[str, dict[str, set[str]]]:
     return out
 
 
+def design_moulds() -> dict[str, list[str]]:
+    """Texture design ID -> the moulds the part index has its prints on, the one with most first.
+    Unlike texture_designs it covers every set, not only those fetched."""
+    return _design_moulds(_index_stamp())
+
+
+@lru_cache(maxsize=2)
+def _design_moulds(stamp: tuple) -> dict[str, list[str]]:
+    count: dict[str, dict[str, int]] = {}
+    for ie in _by_mould(stamp)[0].values():
+        for p in ie.el.parts:
+            for design in {m.group(1) for tex, _rev, _surface in p.decoration if (m := re.match(r"\d+_\d+_VME_(\d+)_", tex, re.I))}:
+                on = count.setdefault(design, {})
+                on[p.design] = on.get(p.design, 0) + 1
+    return {d: sorted(on, key=lambda m: -on[m]) for d, on in count.items()}
+
+
 def rb_base(part: str) -> str:
     """Rebrickable's number for a print without its print: 3626cpr1234 -> 3626c, 973pat01 -> 973."""
     return re.sub(r"(?:pr|pat|pb)\d.*$", "", part or "")

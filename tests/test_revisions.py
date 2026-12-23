@@ -153,3 +153,32 @@ def test_review_reads_the_revision_a_print_is_for(app, monkeypatch, tmp_path):
     assert first("99999", "A") == first("99999") == "# 99999;A "
     assert first("99999", "C") == "# 99999;C "
     assert first("99999", "C") == "# 99999;C " and first("99999", "A") == "# 99999;A "
+
+
+def _two(revision, apart):
+    """Two quads side by side, their UV islands too, or (apart) the second one's in the opposite corner."""
+    right = "vt 0.5 0\nvt 1 0\nvt 1 0.4\nvt 0.5 0.4\n" if apart else "vt 0.5 0.6\nvt 1 0.6\nvt 1 1\nvt 0.5 1\n"
+    return (f"# 99999;{revision} from the LEGO Builder app, metres, Y up, with UV1\no Shell\n"
+            "v 0 0 0\nv 0.01 0 0\nv 0.01 0.01 0\nv 0 0.01 0\nv 0.02 0 0\nv 0.02 0.01 0\n"
+            "vt 0 0.6\nvt 0.5 0.6\nvt 0.5 1\nvt 0 1\n" + right +
+            "f 1/1 2/2 3/3\nf 1/1 3/3 4/4\nf 2/5 5/6 6/7\nf 2/5 6/7 3/8\n")
+
+
+def test_a_print_the_index_names_no_revision_for_goes_where_it_is_whole(app, tmp_path, monkeypatch):
+    """The dirt stains of the helmet 42861 (issue #67) are for its old mesh, but the part index does
+    not say so; another print it is silent about is for the new one."""
+    for r, apart in (("A", True), ("B", False), ("C", False)):
+        monkeypatch.setitem(MESHES, r, _two(r, apart))
+    (tmp_path / "builder-app" / "GeomDump" / "OBJ" / "99999.obj").write_text(MESHES["A"])
+    monkeypatch.setattr(builder_app, "texture_moulds", lambda wait=True: {"other": {}})
+    for f, box in ((OLD, (4, 4, 28, 20)), (NEW, (4, 4, 60, 20))):  # on the first quad alone, and across both
+        img = Image.new("RGBA", (64, 64))
+        img.paste((200, 0, 0, 255), box)
+        img.save(tmp_path / "builder-app" / "textures" / f)
+    assert revisions.design_for(NEW) == (DESIGN, False)
+    assert revisions.settle(OLD) == DESIGN and not app.fetched  # whole on the mould's own: nothing to look for
+    assert revisions.settle(NEW) == f"{DESIGN}-revc" and app.fetched == ["C", "B"]
+    assert revisions.design_for(NEW) == (f"{DESIGN}-revc", True) and revisions.design_for(OLD) == (DESIGN, True)
+    assert revisions.listing(NEW)["auto"] == "C"
+    revisions.choose(NEW, "A")  # the user's own choice still goes first
+    assert revisions.design_for(NEW) == (DESIGN, True)

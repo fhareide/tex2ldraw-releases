@@ -3901,9 +3901,13 @@ def _reveal(path: str) -> None:
 
 
 def _mould_of(design: str) -> str:
-    """The mould number Rebrickable knows a texture design by: 11003626 -> 3626 (others as they are)."""
+    """The mould number Rebrickable knows a texture design by: 11003626 -> 3626 (others as they are).
+    Many moulds have another number than their textures (11208696 -> 42861): the part index says."""
     design = lego_parts.without_rev(str(design or ""))
-    return str(int(design[2:])) if len(design) == 8 and design.startswith("11") and design.isdigit() else design
+    if not (len(design) == 8 and design.startswith("11") and design.isdigit()):
+        return design
+    number, printed = str(int(design[2:])), builder_app.design_moulds().get(design, [])
+    return number if number in printed or not printed else printed[0]
 
 
 def _rb_print(design: str, deco: str) -> str:
@@ -3914,9 +3918,11 @@ def _rb_print(design: str, deco: str) -> str:
     if not deco.isdigit() or not mould:
         return ""
     els = builder_app.catalog().elements
-    for ie in builder_app.mould_elements(mould):
-        if ie.el.decoration == deco and (part := (els.get(ie.el.element) or {}).get("part")):
-            return part
+    printed = builder_app.design_moulds().get(lego_parts.without_rev(str(design)), [])
+    for number in dict.fromkeys([mould, *printed]):  # a texture may be on several moulds
+        for ie in builder_app.mould_elements(number):
+            if ie.el.decoration == deco and (part := (els.get(ie.el.element) or {}).get("part")):
+                return part
     return ldd.print_part(deco, {mould}).get("part", "")
 
 
