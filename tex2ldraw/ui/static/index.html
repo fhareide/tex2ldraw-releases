@@ -24,16 +24,11 @@
 ::-webkit-scrollbar-thumb { background: var(--scroll); border-radius: 5px; border: 2px solid transparent; background-clip: padding-box; }
 html, body { margin: 0; height: 100%; }
 body { background: var(--bg); color: var(--text); font: 13px/1.4 system-ui, "Segoe UI", sans-serif;
-  display: grid; grid-template-columns: 280px 1fr 340px; grid-template-rows: auto minmax(0, 1fr); height: 100vh; }
-/* the bar across the window: which project, where parts come from, settings */
+  display: grid; grid-template-columns: 300px 1fr 340px; grid-template-rows: auto minmax(0, 1fr); height: 100vh; }
+/* the bar across the window: the mode, settings */
 #topbar { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding: 5px 10px;
   background: var(--panel); border-bottom: 1px solid var(--line); }
-#topbar .mwrap { position: relative; }
-#topbar .menu { left: 0; right: auto; }
-#pMenuBtn { display: flex; align-items: center; gap: 6px; max-width: 420px; border-color: transparent; font-weight: 600; }
-#pMenuBtn:hover, #pMenuBtn.on { border-color: var(--line); }
-#pName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#pMenuBtn .caret, #addBtn .caret { color: var(--muted); font-size: 10px; }
+#brand { font-weight: 600; padding: 0 4px; }
 #reportBtn { margin-left: auto; }
 /* the mode switch in the middle of the bar, whatever is beside it: it stays put from mode to mode */
 #topbar { position: relative; }
@@ -69,20 +64,58 @@ label.row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
 .tex .n { font-size: 11px; word-break: break-all; }
 .lrow { display: flex; gap: 6px; align-items: center; margin: 6px 0; }
 .lrow select { flex: 1; min-width: 0; }
-#pBody .lrow .seg { display: inline-flex; } #pBody .lrow .seg button { flex: none; }
 .tex .badge.lib { display: inline-block; font-size: 10px; font-weight: 600; padding: 0 6px; border-radius: 999px; background: var(--ok); color: var(--panel);
   max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; margin-left: 4px; }
 #list.grid .tex .badge.lib { margin-left: 0; }
 .tag { font-size: 10px; padding: 0 5px; border-radius: 3px; background: var(--accent-weak); color: var(--accent); }
-/* sidebar tabs and the project list */
-.tabs { display: flex; align-items: stretch; border-bottom: 1px solid var(--line); }
-.tabs > button { border: 0; border-radius: 0; border-bottom: 2px solid transparent; padding: 10px 12px 8px; color: var(--muted); font-weight: 600; white-space: nowrap; }
-.tabs > button.on { color: var(--text); border-bottom-color: var(--accent); }
+/* the left panel: home (single parts and sets), one set's page, all textures */
 .tabpane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-#plist { flex: 1; overflow-y: auto; }
-#pBody .seg { display: flex; } #pBody .seg button { flex: 1; }
-.pbar { height: 4px; border-radius: 2px; background: var(--line); margin: 10px 0 4px; overflow: hidden; }
-#pBarFill { height: 100%; width: 0; background: var(--ok); transition: width .2s; }
+.hsearch { padding: 12px 12px 0; }
+.hscroll { flex: 1; overflow-y: auto; min-height: 0; padding: 12px; }
+.back { border: 0; background: none; color: var(--accent); padding: 4px 6px; margin-left: -6px; font-size: 13px; }
+.dots { border: 0; padding: 0; width: 26px; height: 26px; border-radius: 6px; line-height: 1; font-weight: 700; letter-spacing: 1px; background: none; color: var(--muted); }
+.dots:hover, .dots.on { background: var(--line); color: var(--text); }
+.hrow { display: flex; align-items: center; gap: 6px; } .hrow > .grow { flex: 1; min-width: 0; }
+.hrow b.h { font-size: 14px; }
+#oneCard { border: 2px solid var(--accent); background: var(--accent-weak); border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; }
+#oneCard .open { border: 0; background: none; padding: 0; text-align: left; flex: 1; min-width: 0; }
+#oneCard .open b { font-size: 14px; } #oneCard .open .sub { font-size: 12px; color: var(--muted); }
+#oneCard .four { margin-top: 10px; }
+.four { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.pcell { position: relative; border: 2px solid transparent; border-radius: 8px; padding: 2px; cursor: pointer; min-width: 0; background: none; text-align: center; font-size: 11px; }
+.pcell:hover { background: var(--bg); }
+.pcell .im { position: relative; display: block; aspect-ratio: 1; border-radius: 5px; background: var(--checker); overflow: hidden; }
+.pcell img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.pcell .nm { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.25; margin-top: 3px; }
+.pcell .ok { position: absolute; right: 3px; bottom: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--ok); color: var(--panel); font-size: 11px; line-height: 16px; font-weight: 700; }
+.pcell .warn { position: absolute; left: 3px; bottom: 3px; width: 16px; height: 16px; border-radius: 50%; background: #e0a100; color: #1b1b1b; font-size: 11px; line-height: 16px; font-weight: 700; }
+.pcell.sel { border-color: var(--accent); background: var(--accent-weak); }
+.pcell .dots { position: absolute; right: 4px; top: 4px; opacity: 0; background: var(--panel); }
+.pcell:hover .dots, .pcell.sel .dots, .pcell .dots:focus-visible, .pcell .dots.on { opacity: 1; }
+.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.scard { position: relative; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--bg); cursor: pointer; min-width: 0; }
+.scard:hover { border-color: var(--accent); }
+.scard .pic { height: 88px; background: #fff; } .scard .pic > img { width: 100%; height: 100%; object-fit: contain; }
+.scard .pic.mix { display: grid; grid-template-columns: 1fr 1fr; background: #fff; } .scard .pic.mix > img { width: 100%; height: 44px; }
+.scard .tx { padding: 7px 9px 9px; } .scard .nm { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scard .sub { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scard > .dots { position: absolute; right: 5px; top: 5px; background: var(--panel); }
+.scard.add { display: grid; place-content: center; text-align: center; border-style: dashed; background: none; min-height: 140px; padding: 8px; color: var(--text); }
+.scard.add .plus { color: var(--accent); font-size: 26px; line-height: 1.1; } .scard.add b { display: block; }
+.bar3 { display: flex; gap: 2px; height: 5px; border-radius: 3px; overflow: hidden; background: var(--line); margin-top: 7px; }
+.bar3 i { display: block; } .bar3 .ld { background: #6c9ef8; } .bar3 .sv { background: #58c27d; }
+.pgrp { display: flex; align-items: center; gap: 7px; margin: 14px 0 6px; font-weight: 600; } .pgrp:first-child { margin-top: 0; }
+.pgrp i { width: 9px; height: 9px; border-radius: 2px; background: #8b939b; } .pgrp i.ld { background: #6c9ef8; } .pgrp i.sv { background: #58c27d; } .pgrp i.sk { background: none; border: 1px solid #8b939b; }
+#pgHead { padding: 8px 12px 12px; border-bottom: 1px solid var(--line); }
+#pgHead .set { display: flex; gap: 10px; align-items: center; margin: 4px 0 2px; } #pgHead .set img { width: 96px; height: 68px; object-fit: contain; background: #fff; border-radius: 6px; }
+#pgHead .set .no { color: var(--muted); } #pgHead .set b { font-size: 15px; line-height: 1.25; display: block; overflow-wrap: anywhere; }
+#allTex { display: flex; align-items: center; gap: 8px; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 11px 14px; text-align: left; font-weight: 600; }
+#allTex .muted { font-weight: 400; } #allTex .up { margin-left: auto; color: var(--muted); }
+#libHead { padding: 8px 12px 0; display: flex; align-items: center; gap: 6px; }
+#hUndo { display: none; margin: 0 12px 12px; border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; background: var(--bg); font-size: 12px; }
+#hUndo.on { display: flex; gap: 8px; align-items: center; } #hUndo .grow { flex: 1; min-width: 0; }
+#hUndo button.linkish { font-weight: 600; }
+#hMenu { position: fixed; margin: 0; right: auto; z-index: 30; } #hMenu .sub { display: block; font-size: 11px; color: var(--muted); }
 .menu { display: none; position: absolute; z-index: 6; margin-top: 4px; right: 14px; min-width: 220px; max-width: 320px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 28px rgba(0,0,0,.25); padding: 4px; }
 .menu.on { display: block; }
@@ -90,7 +123,6 @@ label.row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
 .menu button:hover { background: var(--accent-weak); }
 .menu .sep { border-top: 1px solid var(--line); margin: 4px 0; }
 .menu .lbl { font-size: 11px; color: var(--muted); padding: 4px 8px 2px; }
-#projectPane section { position: relative; }
 .pitem { display: grid; grid-template-columns: 44px 1fr auto; gap: 8px; align-items: center; padding: 6px 10px 6px 14px; cursor: pointer; border-left: 3px solid transparent; }
 .pitem:hover { background: var(--bg); }
 .pitem.sel { background: var(--accent-weak); border-left-color: var(--accent); }
@@ -98,10 +130,7 @@ label.row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
 .pitem .nm { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pitem .sub { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pitem .side { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; position: relative; }
-/* on hover Skip and remove take the status badge's place, so the row keeps its height */
-.pitem .acts { display: none; gap: 2px; position: absolute; right: 0; bottom: 0; }
-.pitem:hover .acts { display: flex; } .pitem:hover .side > .badge:not(.lib) { visibility: hidden; }
-.pitem .acts button { padding: 0 5px; font-size: 11px; }
+.pitem { border-radius: 6px; padding: 6px 4px 6px 6px; } .pitem .side { flex-direction: row; align-items: center; }
 .pitem.skipped .nm, .pitem.skipped img { opacity: .5; }
 .pitem .badge.lib { background: var(--ok); color: var(--panel); font-weight: 600; max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
 .badge { font-size: 10px; padding: 0 6px; border-radius: 8px; white-space: nowrap; background: var(--line); color: var(--muted); }
@@ -310,9 +339,6 @@ label.row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
 #list.grid .tex > div { min-width: 0; }
 #list.grid .tex .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; word-break: normal; }
 #list.grid .more { grid-column: 1 / -1; margin: 4px 0 8px; }
-#recentRow { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 5px 6px 5px 10px; border-radius: 6px;
-  background: var(--accent-weak); color: var(--accent); font-size: 12px; font-weight: 600; }
-#recentMsg { flex: 1; }
 
 /* placement nudges */
 .nudge { display: grid; grid-template-columns: repeat(3, 30px); grid-template-rows: repeat(3, 26px); gap: 2px; }
@@ -379,7 +405,6 @@ dialog .ft { padding: 12px 18px; border-top: 1px solid var(--line); display: fle
 #bSets .set .nm { font-size: 12px; line-height: 1.25; overflow: hidden; }
 #bSets .set .sub, #bParts .sub { font-size: 11px; color: var(--muted); }
 #bSets .set.sel .nm { font-weight: 600; }
-#bMode { display: flex; } #bMode button { flex: 1; }
 #bParts tr.away td { color: var(--muted); font-style: italic; }
 #bParts .sets { font-size: 11px; color: var(--muted); max-width: 140px; }
 #bParts table { width: 100%; border-collapse: collapse; font-size: 12px; }
@@ -422,9 +447,11 @@ dialog .ft { padding: 12px 18px; border-top: 1px solid var(--line); display: fle
 #bParts .msg { padding: 10px; color: var(--muted); }
 #builder .byid { display: grid; gap: 4px; border-top: 1px solid var(--line); padding-top: 8px; }
 #builder .byid input { width: 100%; }
-#builder .bproj { padding: 10px 18px; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 8px; }
-#builder .bproj > span { display: flex; align-items: center; gap: 8px; flex: 1; }
-#bProjInput { flex: 1; max-width: 420px; }
+#builder .ft button:disabled { opacity: .5; cursor: default; }
+#builder .other { border-top: 1px solid var(--line); padding-top: 8px; font-size: 12px; } #builder .other .btns { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+#bParts .badge.in { background: var(--accent-weak); color: var(--accent); }
+#bParts .card .pic .in { position: absolute; left: 4px; top: 4px; }
+#bParts .addone { margin-top: 4px; width: 100%; } #bParts .blist .addone { width: auto; margin: 0; }
 /* Fit dialog: the two sides of a design's fit, the original OBJ and the LDraw part, side by side */
 #fitDlg { width: min(900px, 96vw); }
 #fitDlg .bd { grid-template-columns: 1fr 1fr; gap: 14px; height: min(540px, 72vh); }
@@ -629,7 +656,7 @@ body.review > #revAside { grid-column: 1; }
 body.review > #revRight { grid-column: 3; }
 body.review #viewSeg, body.review #asmRow, body.review #legsRow, body.review #vecTools,
 body.review #symHint, body.review #autoBadge, body.review #asmBox, body.review #vecBarRow,
-body.review #views, body.review #textView, body.review #topbar > .mwrap { display: none !important; }
+body.review #views, body.review #textView { display: none !important; }
 #revList { flex: 1; overflow-y: auto; }
 #revList .rp { padding: 6px 14px 6px 8px; cursor: pointer; border-left: 3px solid transparent; display: flex; gap: 8px; align-items: center; }
 #revList .rp .th { width: 40px; height: 40px; flex: none; object-fit: contain; background: #fff; border-radius: 4px; }
@@ -686,18 +713,7 @@ body.review #views, body.review #textView, body.review #topbar > .mwrap { displa
 <body>
 
 <header id="topbar">
-  <span class="mwrap">
-    <button id="pMenuBtn" title="New, open, recent and close"><span id="pName">No project</span><span class="caret">▼</span></button>
-    <div id="pMenu" class="menu"></div></span>
-  <span class="mwrap">
-    <button class="primary" id="addBtn" title="Where printed parts come from">+ Add parts <span class="caret">▼</span></button>
-    <div id="addMenu" class="menu">
-      <button id="builderBtn">From the LEGO Builder app…<span class="sub">A set's printed parts, one part in every set, or a part by design and decoration ID</span></button>
-      <button id="lddBtn">From Lego Digital Designer…<span class="sub">Prints in LDD's parts database</span></button>
-      <div class="sep"></div>
-      <button id="photoBtn">From a photo of a part…<span class="sub">Straighten the photo by the corners of the printed face, then convert the print</span></button>
-      <button id="customBtn">Import custom part…<span class="sub">Your own image, mesh (OBJ with UVs), or both</span></button>
-    </div></span>
+  <span id="brand">tex2ldraw</span>
   <span class="seg" id="modeSeg" title="Prints: convert printed parts. Parts: write a part LDraw lacks, plain, from LEGO's own mesh, cleaned up and with edge lines. Review: check a patterned part on the Parts Tracker against LEGO's own part">
     <button data-mode="prints" class="on">Prints</button><button data-mode="parts">Parts</button><button data-mode="review">Review</button></span>
   <button class="small" id="reportBtn" title="Make a zip with the error log and the piece you are working on, to send with a bug report">Report a problem</button>
@@ -707,32 +723,23 @@ body.review #views, body.review #textView, body.review #topbar > .mwrap { displa
 </header>
 
 <aside>
-  <div class="tabs" id="tabs">
-    <button data-t="project" class="on" title="A project is a folder that keeps a list of parts you are converting, each part's settings and whether it is saved yet. You don't need one: a single texture opened from the Library can be saved on its own.">Project</button><button data-t="library" title="All textures: open one to convert it on its own, or Add to project">Library</button>
+  <div class="tabpane" id="homePane">
+    <div class="hsearch"><input id="hq" type="search" placeholder="Find a set or part"
+      title="Looks in your sets and parts: names, numbers, colours, elements and decorations. Several words must all match, in any order."></div>
+    <div class="hscroll" id="homeBody"></div>
   </div>
-  <div class="tabpane" id="projectPane">
-    <section id="pBody" style="display:none">
-      <div>
-        <div class="seg" id="pFilter"><button data-f="todo" class="on" title="Parts not saved yet, changed since they were saved, or whose .dat is gone">To do</button><button data-f="done" title="Parts saved (Save) to the project's parts folder and unchanged since">Done</button>
-          <button data-f="all" title="Every part in the project, skipped ones too">All</button></div>
-<div class="lrow"><select class="ldf" id="pLdraw" title="Only the parts your LDraw library (or its unofficial parts) already has, or only the ones it hasn't">
-          <option value="all">In LDraw or not</option><option value="only">In LDraw</option><option value="hide">Not in LDraw</option></select>
-          <span class="seg pic" id="pPic"><button type="button" data-p="tex" title="Show each one's texture">Texture</button><button type="button" data-p="part" title="Show a picture of the part (the element, from LEGO's site); the texture where there is none">Part</button></span></div>
-        <div class="pbar"><div id="pBarFill"></div></div>
-        <div class="muted" id="pCount"></div>
-        <div id="pMissing" class="hint" style="display:none;color:var(--bad)"></div>
-      </div>
-    </section>
+  <div class="tabpane" id="pagePane" style="display:none">
+    <div id="pgHead"></div>
     <div id="pFam"></div>
-    <div id="plist"></div>
+    <div class="hscroll" id="pgBody"></div>
   </div>
   <div class="tabpane" id="libraryPane" style="display:none">
+    <div id="libHead"><button type="button" class="back" id="libBack">‹ Home</button><b>All textures</b></div>
     <section>
       <div class="libview">
         <span class="seg" id="libView"><button type="button" data-l="parts" title="Grouped by part, each part opened on its own">By part</button><button type="button" data-l="grid" title="Every texture as a picture">▦ Grid</button><button type="button" data-l="list" title="Every texture in one list">☰ List</button></span>
         <input type="range" id="libSize" min="56" max="140" step="4" title="Picture size">
       </div>
-      <div id="recentRow" style="display:none"><span id="recentMsg"></span><button type="button" class="small" id="recentClear" title="Show every texture again">Show all</button></div>
       <input id="search" type="search" placeholder="Search part, print, set, element or ID"
         title="Looks in the file name, the part, the face, the names of the elements that carry the print, the sets they are in and the open project's names. Several words must all match, in any order.">
       <label class="row"><input id="tilesOnly" type="checkbox" checked> Supported parts only</label>
@@ -743,7 +750,10 @@ body.review #views, body.review #textView, body.review #topbar > .mwrap { displa
     </section>
     <div id="list"></div>
   </div>
+  <div id="hUndo" role="status"></div>
+  <button type="button" id="allTex" title="Every texture on this computer, also those of no set or part on your list">All textures <span class="muted" id="allTexN"></span><span class="up">⌃</span></button>
 </aside>
+<div id="hMenu" class="menu"></div>
 
 <main>
   <div class="toolbar">
@@ -1074,7 +1084,7 @@ body.review #views, body.review #textView, body.review #topbar > .mwrap { displa
       <div class="hint" id="stkHint"></div>
     </div>
     <div style="margin-top:8px;display:flex;gap:6px"><button class="primary" id="save">Save</button>
-      <button id="addToProject" style="display:none" title="Track this part in the open project">Add to project</button></div>
+      <button id="addToProject" style="display:none" title="Keep this part on your list, with its settings">Add to Single parts</button></div>
     <div id="saved"></div>
   </section>
 </aside>
@@ -1216,7 +1226,7 @@ body.review #views, body.review #textView, body.review #topbar > .mwrap { displa
         <div class="st" id="stLdd"></div></div>
       <div class="fld"><b>Save .dat files to</b>
         <div class="row2"><input type="text" id="setOut"><button type="button" data-browse="setOut">Browse…</button></div>
-        <div class="hint">For parts outside a project. A part in a project is always saved to that project's own <i>parts</i> folder.</div>
+        <div class="hint">For single parts. A set's parts are saved to the set's own <i>parts</i> folder.</div>
         <div class="hint" id="setOutProj" style="display:none"></div></div>
       <div class="fld"><b>Rebrickable</b> <span class="muted">(optional: LDraw part numbers and names for fitted parts)</span>
         <div id="rbConnect">
@@ -1326,7 +1336,7 @@ body.review #views, body.review #textView, body.review #topbar > .mwrap { displa
     <div class="bd">
       <div class="hint">An image on its own is converted as a flat tile. A mesh on its own is added to the part list.
         With both, the image opens on the new part. You can also drop the files here.
-        The image is kept in the Library: with a project open, <b>Add to project</b> (under Save) keeps your work on it.</div>
+        The part is kept on your list with your work on it.</div>
       <div class="fld"><b>Image</b> <span class="muted">(PNG, the print)</span>
         <div class="row2"><input type="file" id="cImg" accept="image/*"></div></div>
       <div class="fld"><b>Mesh</b> <span class="muted">(optional: an OBJ with UVs for the print, e.g. exported from Blender)</span>
@@ -1347,10 +1357,9 @@ body.review #views, body.review #textView, body.review #topbar > .mwrap { displa
 
 <dialog id="builder">
   <form method="dialog">
-    <div class="hd">Parts from the LEGO Builder app</div>
+    <div class="hd" id="bHead">Add a set</div>
     <div class="bd">
       <div class="col">
-        <div class="seg" id="bMode" title="Browse set by set, or find one part in every set"><button type="button" data-m="sets">Sets</button><button type="button" data-m="parts">Parts</button></div>
         <input id="bSearch" type="search" placeholder="Set number, name or theme">
         <div style="display:flex; align-items:center; gap:6px"><span class="muted" id="bCount" style="flex:1"></span>
           <button type="button" class="small" id="bRefresh" title="Download the set list from the LEGO API again. Kept until the next refresh">Refresh from API</button>
@@ -1360,8 +1369,12 @@ body.review #views, body.review #textView, body.review #topbar > .mwrap { displa
           <b>Part by ID</b>
           <input id="bDesign" type="text" placeholder="Design, e.g. 3626">
           <input id="bDeco" type="text" placeholder="Decoration, e.g. 1000023">
-          <button type="button" class="small" id="bFetchId">Fetch</button>
+          <button type="button" class="small" id="bFetchId">Add</button>
         </div>
+        <div class="other" id="bOther"><b>Other ways to add a part</b>
+          <div class="btns"><button type="button" class="small" id="photoBtn" title="Straighten the photo by the corners of the printed face, then convert the print">Photo of a part…</button>
+            <button type="button" class="small" id="customBtn" title="Your own image, mesh (OBJ with UVs), or both">Your own image or mesh…</button>
+            <button type="button" class="small" id="lddBtn" title="Prints in Lego Digital Designer's parts database">Lego Digital Designer…</button></div></div>
       </div>
       <div class="col">
         <div class="headrow"><b id="bTitle">Pick a set</b><span class="btns"><span class="muted" id="bShown"></span>
@@ -1380,17 +1393,6 @@ body.review #views, body.review #textView, body.review #topbar > .mwrap { displa
         <div id="bParts"></div>
         <div id="bCtx" class="menu"></div>
       </div>
-    </div>
-    <div class="bproj">
-      <div class="seg" id="bDest"><button type="button" data-d="project">Into a project</button><button type="button" data-d="library"
-        title="Just download the textures and moulds; no project is made or changed">Library only</button></div>
-      <span id="bLibRow" class="muted">Fetched textures show up in the Library; no project is made or changed.</span>
-      <span id="bProjCur"><span class="muted">Fetch into project</span> <b id="bProjName"></b>
-        <button type="button" class="small" id="bProjNew">New project…</button></span>
-      <span id="bProjNewRow"><span class="muted">New project</span>
-        <input type="text" id="bProjInput" placeholder="Project name, e.g. the set">
-        <button type="button" class="small primary" id="bProjCreate" title="Pick where the project's folder goes">Choose location…</button>
-        <button type="button" class="small" id="bProjCancel">Cancel</button></span>
     </div>
     <div class="ft"><span class="muted" id="bMsg" style="margin-right:auto"></span>
       <label class="row" style="margin:0" title="Add the studs the app draws from the part's connectivity"><input id="bStuds" type="checkbox" checked> Studs in OBJ</label>
@@ -1684,8 +1686,8 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePicke
 /* ---------- textures, grouped by part ---------- */
 try { for (const d of JSON.parse(store.getItem("tex2ldraw.open") || "[]")) S.open.add(d); } catch (e) {}
 function saveOpen() { try { store.setItem("tex2ldraw.open", JSON.stringify([...S.open])); } catch (e) {} }
-const listQuery = () => `q=${encodeURIComponent($("search").value)}&tiles=${$("tilesOnly").checked ? 1 : 0}${S.recent ? "&recent=1" : ""}&ldraw=${ldrawFilter}`;
-// Over both lists (Project and Library): only what LDraw has, or hasn't; and the texture or the part as each one's picture.
+const listQuery = () => `q=${encodeURIComponent($("search").value)}&tiles=${$("tilesOnly").checked ? 1 : 0}&ldraw=${ldrawFilter}`;
+// The Library: only what LDraw has, or hasn't; and the texture or the part as each one's picture.
 let ldrawFilter = "all", thumbMode = "tex";
 try { ldrawFilter = store.getItem("tex2ldraw.ldrawFilter") || "all"; thumbMode = store.getItem("tex2ldraw.thumb") || "tex"; } catch (e) {}
 function listControls() {
@@ -1699,13 +1701,13 @@ const thumbSrc = (tex, element) => thumbMode === "part" && element ? `/api/build
 document.querySelectorAll(".ldf").forEach((s) => s.onchange = () => {
   ldrawFilter = s.value; listControls();
   try { store.setItem("tex2ldraw.ldrawFilter", ldrawFilter); } catch (e) {}
-  renderProject(); $("list").scrollTop = 0; loadList();
+  $("list").scrollTop = 0; loadList();
 });
 document.querySelectorAll(".pic").forEach((g) => g.onclick = (e) => {
   const b = e.target.closest("[data-p]"); if (!b || b.dataset.p === thumbMode) return;
   thumbMode = b.dataset.p; listControls();
   try { store.setItem("tex2ldraw.thumb", thumbMode); } catch (e) {}
-  renderProject(); loadList();
+  loadList();
 });
 listControls();
 // Which parts LDraw has, for Library textures the server had not checked yet: marked in place.
@@ -1722,16 +1724,6 @@ async function libLdraw(items) {
     }
   } catch (e) {}  // no marks then
 }
-// After a fetch or import into the Library, only what it brought shows, until Show all.
-function showRecent(n) {
-  S.recent = n;
-  $("recentRow").style.display = n ? "" : "none";
-  $("recentMsg").textContent = n ? `Just imported: ${n.toLocaleString()} texture${n === 1 ? "" : "s"}` : "";
-  $("tilesOnly").disabled = !!n;  // what was imported shows, supported or not
-  if (n) $("search").value = "";
-  $("list").scrollTop = 0; loadList();
-}
-$("recentClear").onclick = () => showRecent(0);
 // By part, a flat grid of pictures or a flat list, and the grid's picture size, remembered
 let libView = "parts", libSize = 76;
 try { libView = store.getItem("tex2ldraw.libView") || "parts"; libSize = +store.getItem("tex2ldraw.libSize") || 76; } catch (e) {}
@@ -1765,7 +1757,7 @@ async function loadList() {
   $("count").textContent = `${j.total.toLocaleString()} textures in ${j.groups.length} parts`;
   const list = $("list"); list.innerHTML = "";
   // A narrow search opens every group, so the hits show at once.
-  const openAll = ($("search").value.trim() || S.recent) && j.total <= 300;
+  const openAll = $("search").value.trim() && j.total <= 300;
   for (const g of j.groups) {
     const box = document.createElement("div"); box.className = "gbox"; box.dataset.design = g.design;
     const h = document.createElement("button"); h.className = "grp" + (g.known ? "" : " unknown");
@@ -8118,6 +8110,7 @@ async function saveFamily(f) {
 /* ---------- custom parts ---------- */
 const C = { obj: null };
 $("customBtn").onclick = () => {
+  $("builder").close();
   $("customDlg").querySelector("form").reset(); C.obj = null;
   $("cMesh").style.display = "none"; $("cObjs").innerHTML = ""; $("cMsg").textContent = "";
   $("customDlg").showModal();
@@ -8173,7 +8166,8 @@ $("cAdd").onclick = async () => {
       const ref = await upload(img);
       $("customDlg").close();
       if (!design) $("part").value = "custom";
-      pickLibrary(ref, design);
+      await pickLibrary(ref, design);
+      await keepOpen(B.dest);
     } else {
       $("customDlg").close();
       $("part").value = design; onPart();
@@ -8224,6 +8218,7 @@ function phMarks() {
   });
 }
 $("photoBtn").onclick = () => {
+  $("builder").close();
   Object.assign(PH, { file: null, data: null, q: null, flat: null, clean: null, out: null, clicks: [], shots: [], cur: 0, linked: false }); PH.run++;
   $("photoDlg").querySelector("form").reset(); $("phMsg").textContent = "";
   phForgetLink(); phList();
@@ -8600,10 +8595,12 @@ $("phNext").onclick = async () => {
       const rb = PH.rb;
       if (rb && rb.print) S.items[ref] = { ...(S.items[ref] || {}), print: rb.print };  // the part's title
       if (head) S.items[ref] = { ...(S.items[ref] || {}), rb: head };   // which head type (headTypeOf)
-      pickLibrary(ref, design);
+      const picked = pickLibrary(ref, design);
       if (rb) $("hdrKeywords").value = S.photoWords = rb.keywords.join(", ");
       if (!design) { S.autoSize = false; $("px").value = x; $("pz").value = z; onPart(false); }
       S.place = { ...S.place, s: 100 }; showPlace(); schedule(0);  // the photo is the whole top: no margin
+      await picked;
+      await keepOpen(B.dest);
     }
   } catch (e) { phSay(e); }
   finally { $("phNext").disabled = false; }
@@ -8837,7 +8834,8 @@ $("setUnofDl").onclick = async () => {
     const j = await api("/api/settings");
     showChecks(j);
     $("setMsg").textContent = "Unofficial parts updated.";
-    if (P.data) { for (const it of P.data.items) if (!it.ldraw) delete it.ldraw; renderProject(); }
+    if (P.data) { for (const it of P.data.items) if (!it.ldraw) delete it.ldraw; }
+    loadHome().then(renderProject);
   } catch (e) { $("setMsg").textContent = e.message; }
 };
 $("setSave").onclick = async () => {
@@ -8857,7 +8855,7 @@ $("setSave").onclick = async () => {
 
 /* ---------- LEGO Builder app ---------- */
 const B = { sku: null, mould: null, view: "", items: [], sel: new Set() };
-try { B.mode = store.getItem("tex2ldraw.builderMode") === "parts" ? "parts" : "sets"; } catch (e) { B.mode = "sets"; }
+B.mode = "sets"; B.dest = null;  // the project a part goes into; null: the single parts
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const thumb = (kind, id) => `<img loading="lazy" alt="" src="/api/builder/img?${kind}=${encodeURIComponent(id)}" onerror="this.style.visibility='hidden'">`;
 async function builderSets() {
@@ -8873,7 +8871,8 @@ async function builderSets() {
 // Parts mode: one design found in every set the part index has read, with each colour and print.
 function builderList() { return B.mode === "parts" ? builderMoulds() : builderSets(); }
 function builderMode() {
-  document.querySelectorAll("#bMode [data-m]").forEach((b) => b.classList.toggle("on", b.dataset.m === B.mode));
+  $("bHead").textContent = B.mode === "sets" ? "Add a set" : `Add a part to ${destName(B.dest)}`;
+  $("bOther").style.display = document.querySelector("#builder .byid").style.display = B.mode === "parts" ? "" : "none";
   $("bSearch").placeholder = B.mode === "parts" ? "Part, print, element or set, e.g. 3626 or torso jacket" : "Set number, name, theme, year or a part in it";
   $("bSearch").title = (B.mode === "parts"
     ? "Looks in the part's numbers and name, its elements' names and ids, decoration ids and the names of the sets they are in."
@@ -8884,16 +8883,18 @@ function builderMode() {
   if (!B.sku && !B.mould) $("bTitle").textContent = B.mode === "parts" ? "Pick a part" : "Pick a set";
   builderFilters();
 }
-$("bMode").onclick = (ev) => {
-  const b = ev.target.closest("[data-m]"); if (!b || b.dataset.m === B.mode) return;
-  B.mode = b.dataset.m;
-  try { store.setItem("tex2ldraw.builderMode", B.mode); } catch (e) {}
-  $("bPdf").hidden = true; B.sku = B.mould = null; B.view = ""; B.items = []; B.sel = new Set();
-  // clear at once: the new list follows when the server answers
-  $("bShown").textContent = ""; $("bParts").innerHTML = ""; $("bCount").textContent = "";
-  $("bSets").innerHTML = `<div class="msg" style="padding:10px">Loading ${B.mode === "parts" ? "parts" : "sets"}…</div>`;
-  $("bSearch").value = ""; builderMode(); builderList();
-};
+// The window lists sets or parts, as the button that opened it says.
+function builderSwitch(mode) {
+  if (mode !== B.mode) {
+    B.mode = mode;
+    $("bPdf").hidden = true; $("bModelRow").hidden = true; B.sku = B.mould = null; B.view = ""; B.items = []; B.sel = new Set();
+    // clear at once: the new list follows when the server answers
+    $("bShown").textContent = ""; $("bParts").innerHTML = ""; $("bCount").textContent = "";
+    $("bSets").innerHTML = `<div class="msg" style="padding:10px">Loading ${mode === "parts" ? "parts" : "sets"}…</div>`;
+    $("bSearch").value = "";
+  }
+  builderMode();
+}
 // The parts listed follow the Printed filter: only designs with a print by default, plain ones too when it is off.
 async function builderMoulds() {
   const q = $("bSearch").value.trim(), printed = B.filter.printed;
@@ -8928,7 +8929,6 @@ async function builderMould(mould) {
     const j = await api(`/api/builder/part?mould=${encodeURIComponent(mould)}&q=${encodeURIComponent(q)}`);
     if (B.view !== view || B.moulQ !== q) return;
     $("bTitle").textContent = `${mould} ${j.name || ""}`.trim();
-    suggestProjectName($("bTitle").textContent);
     B.items = j.items; B.matchQ = q && j.total > j.items.length ? { q, total: j.total } : null; builderTable();
     builderLdraw();
   } catch (e) { $("bParts").innerHTML = `<div class="msg">${esc(e.message)}</div>`; }
@@ -8949,15 +8949,22 @@ async function builderParts(sku) {
   builderBooklets(sku);
   const name = document.querySelector(`#bSets [data-sku="${sku}"] .nm`);
   if (name) $("bTitle").textContent = `${sku} ${name.firstChild.textContent.trim()}`;
-  suggestProjectName($("bTitle").textContent);
   try {
     const j = await api(`/api/builder/parts?sku=${encodeURIComponent(sku)}`);
     if (B.sku !== sku) return;
     if (!j.available) { $("bParts").innerHTML = '<div class="msg">No 3D instructions for this set.</div>'; return; }
     $("bModelRow").hidden = !B.developer;
-    B.items = j.items; builderTable();
-    builderLdraw(true);
+    B.items = j.items; B.listed = j.listed; B.touched = new Set();
+    B.checking = j.items.some((e) => (e.decorated || e.sticker) && e.part && e.ldraw === undefined); autoTick();
+    await builderLdraw(true);
+    if (B.view !== "set:" + sku) return;
+    B.checking = false; autoTick();
   } catch (e) { $("bParts").innerHTML = `<div class="msg">${esc(e.message)}</div>`; }
+}
+// A set's printed parts LDraw lacks are ticked, but for those added before and the ones ticked or cleared by hand.
+function autoTick() {
+  for (const e of B.items) if (!B.touched.has(e.key)) (e.decorated || e.sticker) && !e.ldraw && !e.added ? B.sel.add(e.key) : B.sel.delete(e.key);
+  builderTable();
 }
 // The set's PDF instructions: each booklet from LEGO's instructions page, opened in the browser,
 // and the page itself (it has them too when they couldn't be read from it).
@@ -9031,14 +9038,17 @@ $("bParts").addEventListener("scroll", () => $("bCtx").classList.remove("on"));
 // with are corrected; else only the parts the server hasn't checked yet.
 async function builderLdraw(fresh = false) {
   const ask = (e) => fresh || e.ldraw === undefined;
-  const parts = [...new Set(B.items.filter(ask).map((e) => e.part).filter(Boolean))], view = B.view;
+  const view = B.view, printed = (e) => e.decorated || e.sticker;
+  // a set's printed parts first: what is ticked waits for them, not for its hundreds of plain ones
+  if (fresh === true) { await builderLdraw(printed); if (B.view === view) builderLdraw((e) => !printed(e)); return; }
+  const parts = [...new Set(B.items.filter((e) => ask(e) && (!fresh || fresh(e))).map((e) => e.part).filter(Boolean))];
   if (!parts.length) return;
   B.ldrawPending = true;
   try {
     const found = await api("/api/builder/ldraw", fresh ? { parts, fresh: true } : { parts });
     if (B.view !== view) return;
     B.ldrawPending = false;
-    const changed = B.items.filter((e) => ask(e) && e.part && (e.ldraw || "") !== (found[e.part] || "") || e.ldraw === undefined);
+    const changed = B.items.filter((e) => ask(e) && (!fresh || fresh(e)) && (e.ldraw === undefined || e.part && e.ldraw !== (found[e.part] || "")));
     for (const e of changed) e.ldraw = found[e.part] || "";
     if (!changed.length) return;
     if (B.filter.ldraw !== "all") { builderTable(); return; }  // the rows to show depend on the answer
@@ -9051,7 +9061,7 @@ async function builderLdraw(fresh = false) {
 // What is done already, as a pill: In LDraw (the library has the element's part). Whether a part
 // was fetched or its textures are on disk is not shown: Fetch links what is there instead of downloading it.
 function builderBadges(e) {
-  return e.ldraw ? `<span class="badge lib" title="Your LDraw library already has this part: ${esc(e.ldraw)}.dat">✓ LDraw ${esc(e.ldraw)}</span>` : "";
+  return (e.added ? '<span class="badge in">Added</span>' : "") + (e.ldraw ? `<span class="badge lib" title="Your LDraw library already has this part: ${esc(e.ldraw)}.dat">✓ LDraw ${esc(e.ldraw)}</span>` : "");
 }
 // An answer that came after the list showed: mark the item in place (keeps the scroll position and ticks).
 function ldrawMark(item, e) {
@@ -9124,17 +9134,19 @@ function builderTable() {
     const where = parts ? (e.nsets ? `<span title="${esc(e.sets.join(", "))}">${e.nsets === 1 ? `set ${esc(e.sets[0])}` : `${e.nsets} sets`}</span>` : "")
       : e.count > 1 ? `${e.count}×` : "";
     const marks = builderBadges(e);
+    const one = parts && box ? `<button type="button" class="small addone" data-one="${esc(e.key)}" title="Add only this part">Add</button>` : "";
     const sub = [e.element, e.color, e.part,
       e.sticker ? `sheet ${e.sheet} · ${e.count} stickers, ${e.placements} placed` : "",
       !e.sticker && e.parts && e.parts.length > 1 ? e.parts.map((p) => p.design).filter((d, i, a) => a.indexOf(d) === i).join("+") : "",
       e.rb ? "Rebrickable only" : "", e.tex ? `decoration ${e.decoration}, your textures only` : ""].filter(Boolean).map(esc).join(" · ");
     return grid
-      ? `<label class="${cls} card" data-row="${i}" title="${tip}">${box}<div class="pic badges">${pic}${marks}</div><div class="nm">${esc(e.name || e.element || "-")}</div><div class="sub">${where ? where + " · " : ""}${sub}</div></label>`
+      ? `<label class="${cls} card" data-row="${i}" title="${tip}">${box}<div class="pic badges">${pic}${marks}</div><div class="nm">${esc(e.name || e.element || "-")}</div><div class="sub">${where ? where + " · " : ""}${sub}</div>${one}</label>`
       : `<tr class="${cls}" data-row="${i}" title="${tip}"><td>${box}</td><td>${pic}</td>
-        <td><div class="nm">${esc(e.name || e.element || "-")}</div><div class="sub"><span class="badges">${marks}</span>${sub}</div></td><td class="where">${where}</td></tr>`;
+        <td><div class="nm">${esc(e.name || e.element || "-")}</div><div class="sub"><span class="badges">${marks}</span>${sub}</div></td><td class="where">${where} ${one}</td></tr>`;
   }).join("");
   $("bParts").innerHTML = grid ? `<div class="bgrid">${items}</div>` : `<table class="blist">${items}</table>`;
-  $("bParts").querySelectorAll("[data-key]").forEach((c) => c.onchange = builderSel);
+  $("bParts").querySelectorAll("[data-key]").forEach((c) => c.onchange = () => { (B.touched || (B.touched = new Set())).add(c.dataset.key); builderSel(); });
+  $("bParts").querySelectorAll("[data-one]").forEach((b) => b.onclick = (ev) => { ev.preventDefault(); addParts([b.dataset.one]); });
   builderSel();
 }
 // List or grid, and the grid's picture size, remembered
@@ -9155,63 +9167,40 @@ $("bSize").oninput = () => {
   B.size = +$("bSize").value; $("bParts").style.setProperty("--bthumb", `${B.size}px`);
   try { store.setItem("tex2ldraw.builderSize", B.size); } catch (e) {}
 };
-$("bAll").onchange = (ev) => { $("bParts").querySelectorAll("[data-key]").forEach((c) => c.checked = ev.target.checked); builderSel(); };
+$("bAll").onchange = (ev) => { $("bParts").querySelectorAll("[data-key]").forEach((c) => { c.checked = ev.target.checked; (B.touched || (B.touched = new Set())).add(c.dataset.key); }); builderSel(); };
 builderLayout();
 function builderSel() {
   $("bParts").querySelectorAll("[data-key]").forEach((c) => c.checked ? B.sel.add(c.dataset.key) : B.sel.delete(c.dataset.key));
   const keys = [...$("bParts").querySelectorAll("[data-key]:checked")].map((c) => c.dataset.key), n = keys.length;
-  // parts already fetched are only linked into the project, nothing is downloaded for them
-  const have = B.items.filter((e) => e.have && keys.includes(e.key)).length;
-  const link = have === n && B.dest !== "library" && !$("bOverwrite").checked;
-  $("bFetch").disabled = !n; $("bFetch").textContent = !n ? "Fetch selected" : link ? `Add ${n} to the project` : `Fetch ${n} selected`;
-  $("bFetch").title = have && !$("bOverwrite").checked ? `${have} already fetched: linked, not downloaded again` : "";
+  const have = B.items.filter((e) => e.have && keys.includes(e.key)).length, s = n === 1 ? "" : "s";
+  if (B.mode === "sets") {
+    const wait = B.sku && B.checking && B.items.length;
+    $("bFetch").disabled = !B.sku || !B.items.length || wait;
+    $("bFetch").textContent = wait ? "Checking what LDraw has…" : B.listed ? (n ? `Fetch ${n} more part${s}` : "Open the set")
+      : n ? `Add set and fetch ${n} part${s}` : "Add set";
+  } else { $("bFetch").disabled = !n; $("bFetch").textContent = n > 1 ? `Add ${n} parts` : "Add part"; }
+  $("bFetch").title = have && !$("bOverwrite").checked ? `${have} already on this computer: not downloaded again` : "";
 }
-$("builderBtn").onclick = () => {
-  $("bMsg").textContent = ""; B.newProj = false; B.nameEdited = false;
-  if (B.sku || B.mould) suggestProjectName($("bTitle").textContent);
-  if (B.items.length) { B.sel.clear(); builderTable(); }
-  builderProjRow(); $("builder").showModal(); builderList();
-};
-// The project the fetched parts go into, a new one named after the set, or none (Library only).
-try { B.dest = store.getItem("tex2ldraw.builderDest") || "project"; } catch (e) { B.dest = "project"; }
-function builderProjRow() {
-  const lib = B.dest === "library", making = !lib && (B.newProj || !P.data);
-  document.querySelectorAll("#bDest [data-d]").forEach((b) => b.classList.toggle("on", b.dataset.d === B.dest));
-  $("bLibRow").style.display = lib ? "" : "none";
-  $("bProjCur").style.display = lib || making ? "none" : "";
-  $("bProjNewRow").style.display = making ? "" : "none";
-  $("bProjCancel").style.display = P.data ? "" : "none";
-  if (P.data) { $("bProjName").textContent = P.data.name; $("bProjName").title = P.data.folder; }
+// The add window: "sets", or "parts" for the single parts or the project in dest. q: searched for at once.
+function openAdd(mode, dest = null, q = "") {
+  B.dest = mode === "parts" ? dest : null;
+  $("bMsg").textContent = "";
+  builderSwitch(mode);
+  if (q) $("bSearch").value = q;
+  if (mode === "sets" && B.sku) builderParts(B.sku);  // what was added since
+  else if (B.items.length) { B.sel.clear(); builderTable(); }
+  else builderSel();
+  $("builder").showModal(); builderList(); $("bSearch").focus();
 }
-function suggestProjectName(name) { if (!B.nameEdited) $("bProjInput").value = name; }
-$("bProjInput").oninput = () => { B.nameEdited = !!$("bProjInput").value.trim(); };
-$("bDeco").addEventListener("input", () => { if (!B.sku && !B.mould) suggestProjectName(`Decoration ${$("bDeco").value.trim()}`); });
-$("bDest").onclick = (e) => {
-  const b = e.target.closest("[data-d]"); if (!b) return;
-  B.dest = b.dataset.d; $("bMsg").textContent = "";
-  try { store.setItem("tex2ldraw.builderDest", B.dest); } catch (e) {}
-  builderProjRow(); builderSel();
-};
-$("bOverwrite").addEventListener("change", builderSel);
-$("bProjNew").onclick = () => { B.newProj = true; builderProjRow(); $("bProjInput").focus(); $("bProjInput").select(); };
-$("bProjCancel").onclick = () => { B.newProj = false; builderProjRow(); };
-$("bProjCreate").onclick = () => newNamedProject();
-async function newNamedProject() {
-  const name = $("bProjInput").value.trim();
-  if (!name) { $("bMsg").textContent = "Give the project a name first."; $("bProjInput").focus(); return false; }
-  let start = ""; try { start = store.getItem("tex2ldraw.projectsDir") || ""; } catch (e) {}
-  $("bMsg").textContent = `Choose where the folder "${name}" goes…`;
-  const parent = await pickFolder(`Where to put the project folder "${name}"`, start);
-  if (!parent) { $("bMsg").textContent = ""; return false; }
+const destName = (dest) => dest ? ((H.home && H.home.sets.find((c) => c.folder === dest)) || (P.data && P.data.folder === dest && P.data) || { name: "the project" }).name : "Single parts";
+// Open what the parts go into: the single parts (dest null; made at the first one) or a project.
+async function openDest(dest) {
+  if (P.data && (dest ? P.data.folder === dest : P.data.kind === "singles")) return;
   flushItemSave();
-  try {
-    showProject(await api("/api/project/open", { path: parent, name, create: true }));
-    try { store.setItem("tex2ldraw.projectsDir", parent); } catch (e) {}
-    B.newProj = false; builderProjRow();
-    $("bMsg").textContent = `Project in ${P.data.folder}`;
-    return true;
-  } catch (e) { $("bMsg").textContent = e.message; return false; }
+  await P.saving;
+  showProject(dest ? await api("/api/project/open", { path: dest }) : await api("/api/home/singles", {}));
 }
+$("bOverwrite").addEventListener("change", builderSel);
 $("bRefresh").onclick = async () => {
   const btn = $("bRefresh"); btn.disabled = true; $("bCount").textContent = "Downloading the set list…";
   try {
@@ -9292,66 +9281,60 @@ $("progCancel").onclick = async () => {
   await api("/api/builder/cancel", { id: progJob }).catch(() => {});
 };
 $("progress").addEventListener("cancel", (e) => { e.preventDefault(); $("progCancel").click(); });  // Esc stops, it does not hide
+// Fetch into the open project and show it there: one opened with openDest or /api/home/set.
 async function builderFetch(req, what) {
   $("bMsg").textContent = `Downloading and converting ${what}…`;
-  const lib = B.dest === "library";
-  const j = await runFetch({ ...req, project: !lib, overwrite: $("bOverwrite").checked, studs: $("bStuds").checked }, what);
+  const j = await runFetch({ ...req, overwrite: $("bOverwrite").checked, studs: $("bStuds").checked }, what);
   if (j.cancelled) $("err").textContent = `Fetch stopped: ${j.results.length} parts fetched before Cancel.`;
   const objs = new Set(j.results.flatMap((r) => r.bricks.map((b) => b.design))).size;
   const tex = j.results.reduce((n, r) => n + r.textures.length, 0);
-  const errs = j.results.flatMap((r) => r.errors), linked = j.results.filter((r) => r.linked).length;
-  j.summary = `${objs} OBJ, ${tex} textures` + (linked ? ` (${linked} already fetched, linked)` : "")
-    + (errs.length ? ` (${errs.length} failed: ${errs[0]})` : "")
-    + (j.cancelled ? ", stopped by Cancel" : "");
-  $("bMsg").textContent = `${j.summary} in ${j.folder}`;
-  if (lib && j.recent) showRecent(j.recent); else loadList();
-  if (lib) {
-    if (j.first) {
-      $("builder").close(); setTab("library");
-      S.items[j.first.name] = j.first; pickLibrary(j.first.name, j.first.design);
-      if (errs.length) $("err").textContent = `Builder app: ${errs.length} failed: ${errs[0]}`;
-    }
-    return j;
-  }
-  // the printed parts went into the project: show them there
-  if (j.added.length || (tex && !errs.length)) {
-    $("builder").close();
-    await loadProject(); setTab("project");
-    if (errs.length) $("err").textContent = `Builder app: ${errs.length} failed: ${errs[0]}`;
-    if (j.added.length) {
-      if (P.filter === "done") setFilter("todo");
-      openItem(j.added[0]);
-    }
-  }
+  const errs = j.results.flatMap((r) => r.errors);
+  $("bMsg").textContent = `${objs} OBJ, ${tex} textures` + (errs.length ? ` (${errs.length} failed: ${errs[0]})` : "")
+    + (j.cancelled ? ", stopped by Cancel" : "") + ` in ${j.folder}`;
+  loadList();
+  if (j.keys.length) await showFetched(j);
+  if (errs.length) $("err").textContent = `Builder app: ${errs.length} failed: ${errs[0]}`;
   return j;
 }
-// Fetched decorations go into a project, so there must be one, unless fetching to the Library only.
-async function needProject() {
-  if (B.dest === "library" || (P.data && !B.newProj)) return true;
-  return newNamedProject();  // making one: the name typed (or the set's) in a folder picked now
+// What was just added, on its page, with the first of it opened.
+async function showFetched(j) {
+  for (const id of ["builder", "ldd"]) if ($(id).open) $(id).close();
+  await loadProject(); showPage(P.data);
+  loadHome();
+  const key = j.added[0] || j.keys.find((k) => P.data.items.some((x) => x.key === k));
+  if (key) await openItem(key);
+}
+async function addParts(keys) {
+  $("bFetch").disabled = true;
+  try {
+    await openDest(B.dest);
+    await builderFetch({ indexed: true, keys }, keys.length === 1 ? "the part" : `${keys.length} parts`);
+  } catch (e) { $("bMsg").textContent = e.message; }
+  builderSel();
+}
+async function addSet(sku, keys) {
+  $("bFetch").disabled = true;
+  let parent = ""; try { parent = store.getItem("tex2ldraw.projectsDir") || ""; } catch (e) {}  // where projects were made before
+  try {
+    busyOn("Adding the set…");
+    try { flushItemSave(); await P.saving; showProject(await api("/api/home/set", { sku, parent })); }
+    finally { busyOff(); }
+    if (keys.length) await builderFetch({ sku, keys }, `${keys.length} part${keys.length === 1 ? "" : "s"} of set ${sku}`);
+    if ($("builder").open) { $("builder").close(); showPage(P.data); }  // nothing to fetch, or none came: the set is on the list
+  } catch (e) { $("bMsg").textContent = e.message; }
+  builderSel();
 }
 $("bFetchId").onclick = async () => {
   const design = $("bDesign").value.trim(), deco = $("bDeco").value.trim();
   if (!design && !deco) return;
-  if (deco && !(await needProject())) return;
   $("bFetchId").disabled = true;
-  try { await builderFetch({ design, deco }, [design, deco].filter(Boolean).join(" + ")); }
+  try { if (deco) await openDest(B.dest); await builderFetch({ design, deco }, [design, deco].filter(Boolean).join(" + ")); }
   catch (e) { $("bMsg").textContent = e.message; }
   $("bFetchId").disabled = false;
 };
 $("bFetch").onclick = async () => {
   const keys = [...$("bParts").querySelectorAll("[data-key]:checked")].map((c) => c.dataset.key);
-  if (!(await needProject())) return;
-  $("bFetch").disabled = true;
-  try {
-    if (B.mode === "parts") {
-      await builderFetch({ indexed: true, keys }, `${keys.length} elements`);
-      if ($("builder").open) await builderMould(B.mould);
-    } else {
-      await builderFetch({ sku: B.sku, keys }, `${keys.length} elements`);
-      if ($("builder").open) await builderParts(B.sku);
-    }
-  } catch (e) { $("bMsg").textContent = e.message; builderSel(); }
+  if (B.mode === "parts") addParts(keys); else addSet(B.sku, keys);
 };
 
 // The whole set as an LDraw model (set_model): the server shows the folder when it is written.
@@ -9447,7 +9430,7 @@ function lddSel() {
   $("lImport").disabled = !n;
   $("lImport").textContent = n ? `Import ${n} print${n === 1 ? "" : "s"}` : "Import selected";
 }
-$("lddBtn").onclick = () => { $("lMsg").textContent = ""; $("ldd").showModal(); lddDesigns(); };
+$("lddBtn").onclick = () => { $("builder").close(); $("lMsg").textContent = ""; $("ldd").showModal(); lddDesigns(); };
 let lst; $("lSearch").oninput = () => { clearTimeout(lst); lst = setTimeout(lddDesigns, 200); };
 $("lDesigns").onclick = (e) => { const d = e.target.closest("[data-design]"); if (d) lddDecos(d.dataset.design); };
 $("lPhotos").onchange = lddGrid;
@@ -9457,174 +9440,364 @@ $("lAll").onchange = (e) => {
 };
 $("lImport").onclick = async () => {
   const decos = [...L.sel], all = decos.length === L.decos.length;
-  // an open project takes the prints; with none they just go into the Library
-  const into = !!P.data && B.dest !== "library";
   $("lImport").disabled = true;
   $("lMsg").textContent = `Importing ${decos.length} prints…`;
   try {
-    const j = await runFetch({ design: L.design, decos, all, project: into, overwrite: $("lOverwrite").checked },
+    await openDest(B.dest);
+    const j = await runFetch({ design: L.design, decos, all, overwrite: $("lOverwrite").checked },
                              `${decos.length} prints of ${L.design}`, "/api/ldd/import", "Importing");
     const r = j.results[0], errs = r.errors;
     $("lMsg").textContent = `${r.textures.length} prints in ${j.folder}`
       + (errs.length ? ` (${errs.length} failed: ${errs[0]})` : "");
-    if (!j.added.length && j.recent) showRecent(j.recent); else loadList();
+    loadList();
     await lddDecos(L.design);
-    if (j.added.length) {
-      $("ldd").close();
-      await loadProject(); setTab("project");
-      if (P.filter === "done") setFilter("todo");
-      openItem(j.added[0]);
-    } else if (j.first) {
-      $("ldd").close(); setTab("library");
-      S.items[j.first.name] = j.first; pickLibrary(j.first.name, j.first.design);
-    }
+    if (j.keys.length) await showFetched(j);
   } catch (e) { $("lMsg").textContent = e.message; }
   lddSel();
 };
 
-/* ---------- project: the parts being converted, and how far each is ---------- */
-const P = { data: null, recent: [], filter: "todo", saveT: null };
-const STATE = { todo: "To do", done: "Done", outdated: "Changed", missing: "File missing", skipped: "Skipped" };
-const STATE_TIP = { todo: "Not saved yet: open it and press Save", done: "Saved to the project's parts folder",
-                    outdated: "Settings changed since it was saved: save again", missing: "Saved, but the .dat file is gone",
-                    skipped: "Left out of To do and the count" };
-const FILTERS = { todo: ["todo", "outdated", "missing"], done: ["done"], all: null };
-try { P.filter = store.getItem("tex2ldraw.pfilter") || "todo"; } catch (e) {}
+/* ---------- the left panel: single parts, sets, and how far each part is ---------- */
+// P.data: the project of the part being worked on, open on the server. The panel can show another one
+// (H.page), so looking at a set never takes the open part out of its own.
+const P = { data: null, saveT: null, saving: null };
+const H = { view: "home", home: null, page: null, pic: "part", undo: null };
+try { H.pic = store.getItem("tex2ldraw.pagePic") || "part"; } catch (e) {}
+// A part is saved by the user, in LDraw already, or missing (neither). Skipped ones are left out of the count.
+const groupOf = (it) => it.state === "skipped" ? "skipped" : it.state === "done" || it.state === "outdated" ? "saved" : it.ldraw ? "ldraw" : "missing";
+const GROUPS = [["missing", "Missing", "", "LDraw doesn't have it and you haven't saved it yet"],
+                ["saved", "Saved by you", "sv", "Saved as a .dat file"],
+                ["ldraw", "In LDraw", "ld", "Your LDraw library has it already"],
+                ["skipped", "Skipped", "sk", "Left out of the count"]];
+function tally(items) {
+  const n = { missing: 0, saved: 0, ldraw: 0, skipped: 0 };
+  for (const it of items) n[groupOf(it)]++;
+  n.total = n.missing + n.saved + n.ldraw;
+  return n;
+}
+const allOf = (p) => [...p.items, ...(p.unfetched || [])];
+const bar3 = (n) => `<div class="bar3" title="${n.ldraw} in LDraw, ${n.saved} saved by you, ${n.missing} missing"><i class="ld" style="width:${100 * n.ldraw / (n.total || 1)}%"></i><i class="sv" style="width:${100 * n.saved / (n.total || 1)}%"></i></div>`;
 
 function setTab(t) {
-  document.querySelectorAll("#tabs [data-t]").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
-  $("projectPane").style.display = t === "project" ? "" : "none";
-  $("libraryPane").style.display = t === "library" ? "" : "none";
+  if (t === "project") t = "home";  // the tab of versions before 0.34.1
+  H.view = t;
+  for (const [id, v] of [["homePane", "home"], ["pagePane", "page"], ["libraryPane", "library"]]) $(id).style.display = v === t ? "" : "none";
+  $("allTex").style.display = t === "library" ? "none" : "";
+  undoBar(null);
   try { store.setItem("tex2ldraw.tab", t); } catch (e) {}
 }
-$("tabs").onclick = (e) => { const b = e.target.closest("[data-t]"); if (b) setTab(b.dataset.t); };
-function setFilter(f) {
-  P.filter = f; try { store.setItem("tex2ldraw.pfilter", f); } catch (e) {}
-  renderProject();
+$("allTex").onclick = () => setTab("library");
+$("libBack").onclick = () => goHome();
+async function loadHome() {
+  try { H.home = await api("/api/home"); }
+  catch (e) { $("err").textContent = e.message; return; }
+  $("allTexN").textContent = H.home.textures ? H.home.textures.toLocaleString() : "none yet";
 }
-$("pFilter").onclick = (e) => { const b = e.target.closest("[data-f]"); if (b) setFilter(b.dataset.f); };
+async function goHome() {
+  setTab("home"); renderProject();
+  flushItemSave(); await P.saving;
+  await loadHome(); renderProject();
+}
+function showPage(p) { H.page = p; setTab("page"); renderProject(); $("pgBody").scrollTop = 0; }
+async function openPage(folder) {
+  if (P.data && P.data.folder === folder) return showPage(P.data);
+  try { showPage((await api(`/api/project?folder=${encodeURIComponent(folder)}`)).project); }
+  catch (e) { $("err").textContent = e.message; }
+}
 
 async function loadProject() { showProject(await api("/api/project")); }
 function showProject(j) {
   const was = P.data && P.data.folder;
   if (!j.project || j.project.folder !== was) { clearTimeout(P.saveT); P.saveT = null; S.pkey = null; }  // saved before the switch
-  P.data = j.project; P.recent = j.recent || [];
-  $("pName").textContent = P.data ? P.data.name : "No project";
-  $("pMenuBtn").title = P.data ? `${P.data.folder}: new, open, recent and close` : "New, open, recent and close";
-  $("pBody").style.display = P.data ? "" : "none";
+  P.data = j.project;
+  if (P.data && H.page && H.page.folder === P.data.folder) H.page = P.data;
   renderProject(); updateSaveBox(); loadFamilies();
 }
+// A project the server answered with: the open one, or the one only shown.
+function took(p) {
+  if (P.data && P.data.folder === p.folder) P.data = p;
+  if (H.page && H.page.folder === p.folder) H.page = p;
+  renderProject();
+}
 const itemTex = (it) => it.textures.find((t) => t.face === "Front") || it.textures[0];
-function renderProject() {
-  const p = P.data, list = $("plist");
-  if (!p) {
-    list.innerHTML = `<div class="pempty">A project keeps the parts you are converting together, remembers the settings of each
-      and tracks which are saved: <b>To do</b> until you press Save, then <b>Done</b>. It lives in a folder of its own,
-      with the .dat files in its <b>parts</b> folder. For a single pattern you don't need one: open a texture in the <b>Library</b> tab.
-      <br><button class="primary" id="pNew2">New project…</button> <button id="pOpen2">Open…</button></div>`;
-    $("pNew2").onclick = () => projectNew(); $("pOpen2").onclick = () => projectOpen();
-    return;
-  }
-  document.querySelectorAll("#pFilter [data-f]").forEach((b) => b.classList.toggle("on", b.dataset.f === P.filter));
-  const c = p.counts, live = c.total - c.skipped;
-  $("pBarFill").style.width = live ? `${100 * c.done / live}%` : "0";
-  $("pCount").textContent = !c.total ? "No parts yet" : `${c.done} of ${live} saved (Done)`
-    + (c.outdated ? ` · ${c.outdated} changed` : "") + (c.missing ? ` · ${c.missing} missing` : "") + (c.skipped ? ` · ${c.skipped} skipped` : "");
+const texName = (it) => it.tex !== undefined ? it.tex : (itemTex(it) || {}).name || "";
+// Parts that came in one element (a sheet's stickers, hips and legs) would all show its picture: they show their print
+function ownPics(items) {
+  const n = {};
+  for (const it of items) if (it.element) n[it.element] = (n[it.element] || 0) + 1;
+  for (const it of items) it.shared = n[it.element] > 1;
+  return items;
+}
+// The part's picture, its texture where there is none (or when textures are chosen)
+function partImg(it) {
+  const tex = texName(it), t = tex ? `/img/${encodeURIComponent(tex)}` : "", el = it.element ? `/api/builder/img?element=${encodeURIComponent(it.element)}` : "";
+  const src = H.pic === "part" && !(it.shared && t) ? el || t : t || el, alt = src === el ? t : el;
+  return src ? `<img loading="lazy" alt="" src="${src}" data-alt="${alt}">` : "";
+}
+for (const id of ["homeBody", "pgBody"]) $(id).addEventListener("error", (e) => {  // no such picture: the other one
+  const im = e.target; if (im.tagName !== "IMG") return;
+  if (im.dataset.alt) { im.src = im.dataset.alt; im.dataset.alt = ""; } else im.style.visibility = "hidden";
+}, true);
+const itName = (it) => it.name || it.label || it.key;
+function partCell(it, folder, { name = true, menu = true } = {}) {
+  const g = groupOf(it), sel = it.key === S.pkey && P.data && P.data.folder === folder;
+  const lacks = (it.missing_textures || []).length;
+  const tip = [itName(it), it.color, it.element && `element ${it.element}`, it.decoration && `decoration ${it.decoration}`,
+    it.fetch ? "Not fetched yet: click to fetch and open it" : "", it.ldraw ? `In LDraw as ${it.ldraw}.dat` : "",
+    it.state === "outdated" ? "Changed since it was saved: save again" : it.state === "missing" ? "It was saved, but the .dat file is gone" : "",
+    lacks ? "Textures missing: click to download them again" : ""].filter(Boolean).join("\n");
+  return `<div class="pcell${sel ? " sel" : ""}${it.fetch ? " fetch" : ""}" role="button" tabindex="0" data-key="${esc(it.key)}" data-folder="${esc(folder)}" title="${esc(tip)}">
+    <span class="im">${partImg(it)}${g === "saved" && it.state === "done" ? '<span class="ok">✓</span>' : ""}${lacks || ["outdated", "missing"].includes(it.state) ? '<span class="warn">!</span>' : ""}</span>
+    ${name ? `<span class="nm">${esc(itName(it))}</span>` : ""}${menu ? '<button type="button" class="dots" data-menu="part" aria-label="More">⋯</button>' : ""}</div>`;
+}
+const STATE = { todo: "To do", done: "Saved", outdated: "Changed", missing: "File missing", skipped: "Skipped" };
+function partRow(it, folder, where = "") {
+  const sel = it.key === S.pkey && P.data && P.data.folder === folder;
+  const sub = [where, it.name ? it.label : "", it.color, it.decoration && `decoration ${it.decoration}`].filter(Boolean).join(" · ");
+  const lacks = (it.missing_textures || []).length;
+  return `<div class="pitem ${it.state}${sel ? " sel" : ""}" role="button" tabindex="0" data-key="${esc(it.key)}" data-folder="${esc(folder)}">${partImg(it) || "<span></span>"}
+    <div style="min-width:0"><div class="nm" title="${esc(itName(it))}">${esc(itName(it))}</div><div class="sub" title="${esc(sub)}">${esc(sub)}</div>
+      ${lacks ? '<div class="sub" style="color:var(--bad)">Textures missing: click to download them again</div>' : ""}</div>
+    <div class="side">${groupOf(it) === "ldraw" ? ldrawBadge(it.ldraw) : `<span class="badge ${it.state}">${it.fetch ? "Not fetched" : STATE[it.state]}</span>`}
+      ${where ? "" : '<button type="button" class="dots" data-menu="part" aria-label="More">⋯</button>'}</div></div>`;
+}
+const sayMissing = (n) => !n.total ? "no parts yet" : n.missing ? `${n.missing} missing` : "complete";
+function setCard(c) {
+  const n = tally(c.items), pics = c.sku ? "" : ownPics(c.items).slice(0, 4).map(partImg).join("");
+  const nm = c.kind === "set" || (c.sku && c.name.startsWith(c.sku)) ? c.name.replace(c.sku, "").trim() || c.sku : c.name;
+  return `<div class="scard" role="button" tabindex="0" data-open="${esc(c.folder)}" title="${esc(c.name)}">
+    <div class="pic${pics ? " mix" : ""}">${c.sku ? thumb("set", c.sku) : pics}</div>
+    <div class="tx"><div class="nm">${esc(nm)}</div><div class="sub">${esc(nm === c.name ? "Project" : c.sku)} · ${sayMissing(n)}</div>${bar3(n)}</div>
+    <button type="button" class="dots" data-menu="card" aria-label="More">⋯</button></div>`;
+}
+function renderHome() {
+  const h = H.home, box = $("homeBody"), q = $("hq").value.trim().toLowerCase();
+  if (!h) { box.innerHTML = '<div class="muted">Loading…</div>'; return; }
+  if (q) return renderFound(q);
+  const one = h.singles, items = one ? ownPics(one.items) : [], n = tally(items);
+  const order = { missing: 0, saved: 1, ldraw: 2, skipped: 3 };
+  const four = items.slice().reverse().sort((a, b) => order[groupOf(a)] - order[groupOf(b)]).slice(0, 4);
+  box.innerHTML = `<div id="oneCard"><div class="hrow"><button type="button" class="open" data-open="${one ? esc(one.folder) : ""}" ${one ? "" : "disabled"}><b>Single parts${one ? " ›" : ""}</b>
+        <div class="sub">${items.length ? [n.missing && `${n.missing} missing`, n.saved && `${n.saved} saved`, n.ldraw && `${n.ldraw} in LDraw`].filter(Boolean).join(", ") : "For one print, without a set"}</div></button>
+      <button type="button" class="small" data-add="part">+ Add part</button></div>
+      ${four.length ? `<div class="four">${four.map((it) => partCell(it, one.folder, { name: false, menu: false })).join("")}</div>` : ""}</div>
+    <div class="hrow"><b class="h">Sets <span class="muted" style="font-weight:400">${h.sets.length || ""}</span></b><span class="grow"></span>
+      <button type="button" class="dots" data-menu="sets" aria-label="More" title="Projects of your own">⋯</button>
+      <button type="button" class="small" data-add="set">+ Add set</button></div>
+    <div class="cards">${h.sets.map(setCard).join("")}
+      <button type="button" class="scard add" data-add="set"><span class="plus">+</span><b>Add a set</b><span class="sub">All its printed parts</span></button></div>`;
+}
+// The search: the sets it names, then the parts, each with the set it is in.
+function renderFound(q) {
+  const terms = q.split(/\s+/), all = [...(H.home.singles ? [H.home.singles] : []), ...H.home.sets];
+  const hit = (...w) => { const s = w.filter(Boolean).join(" ").toLowerCase(); return terms.every((t) => s.includes(t)); };
+  const sets = H.home.sets.filter((c) => hit(c.name, c.sku));
+  const parts = all.flatMap((c) => c.items.filter((it) => hit(it.name, it.color, it.element, it.decoration, it.part, it.design, it.ldraw, it.tex)).map((it) => [it, c]));
+  $("homeBody").innerHTML = (sets.length ? `<div class="cards" style="margin:0 0 12px">${sets.map(setCard).join("")}</div>` : "")
+    + parts.slice(0, 100).map(([it, c]) => partRow(it, c.folder, c.name)).join("")
+    + (parts.length > 100 ? `<div class="muted">${parts.length - 100} more: type another word</div>` : "")
+    + (sets.length || parts.length ? "" : '<div class="muted">Not on your list.</div>')
+    + `<div class="hrow" style="margin-top:12px"><button type="button" class="small" data-add="part">Look for it in all parts</button>
+       <button type="button" class="small" data-add="set">Look in all sets</button></div>`;
+}
+$("hq").oninput = () => renderHome();
+function renderPage() {
+  const p = H.page;
+  if (!p) { $("pgHead").innerHTML = '<button type="button" class="back" data-home>‹ Home</button>'; $("pgBody").innerHTML = ""; return; }
+  const items = ownPics(allOf(p)), n = tally(items), one = p.kind === "singles";
+  const title = p.sku && p.name.startsWith(p.sku) ? p.name.slice(p.sku.length).trim() || p.sku : p.name;
   const lacking = p.items.filter((it) => it.missing_textures.length).length;
-  $("pMissing").style.display = lacking ? "" : "none";
-  $("pMissing").innerHTML = lacking ? `${lacking} part${lacking > 1 ? "s" : ""} with textures missing. <button type="button" id="pRefetch"
-    title="Look for them again, and download the ones not found again from the LEGO Builder app">Download again</button>` : "";
-  if (lacking) $("pRefetch").onclick = () => refetchTextures();
-  const want = FILTERS[P.filter];
-  const rows = p.items.filter((it) => (!want || want.includes(it.state))
-                                     && (ldrawFilter === "all" || (ldrawFilter === "only") === !!it.ldraw));
-  if (!rows.length) {
-    list.innerHTML = `<div class="pempty">${c.total && ldrawFilter !== "all" ? `${ldrawFilter === "only" ? "None of these parts is in LDraw yet" : "Every one of these parts is in LDraw already"}: In LDraw or not shows them all.`
-      : !c.total ? "No parts yet. Use <b>+ Add parts</b> to fetch a set's printed parts, or open a texture in the Library and press <b>Add to project</b>."
-      : P.filter === "todo" ? "Nothing left to do." : "Nothing saved yet: a part moves here when you press Save."}</div>`;
-    return;
-  }
-  list.innerHTML = rows.map((it) => {
-    const t = itemTex(it);
-    const sub = [it.name ? it.label : null, it.decoration && `decoration ${it.decoration}`, it.color].filter(Boolean).join(" · ");
-    return `<div class="pitem ${it.state}${it.key === S.pkey ? " sel" : ""}" data-key="${esc(it.key)}">
-      ${t || it.element ? `<img loading="lazy" alt="" src="${thumbSrc(t ? t.name : "", it.element)}"${t ? ` data-tex="${esc(t.name)}"` : ""}>` : "<span></span>"}
-      <div style="min-width:0"><div class="nm">${esc(it.name || it.label)}</div>
-        <div class="sub" title="${esc(sub)}">${esc(sub)}</div>
-        ${it.missing_textures.length ? `<div class="sub" style="color:var(--bad)">${it.textures.length ? "Some textures" : "Textures"} missing ·
-          <button type="button" class="linkish" data-act="refetch" title="Download this part's textures again from the LEGO Builder app">download again</button></div>` : ""}</div>
-      <div class="side">${it.ldraw ? ldrawBadge(it.ldraw) : ""}
-        <span class="badge ${it.state}" title="${esc(STATE_TIP[it.state] || "")}">${STATE[it.state]}</span>
-        <span class="acts"><button data-act="${it.state === "skipped" ? "unskip" : "skip"}">${it.state === "skipped" ? "Unskip" : "Skip"}</button>
-          <button data-act="remove" title="Remove from the project (its .dat stays)">✕</button></span></div></div>`;
-  }).join("");
-  // a part picture that won't load: the texture after all
-  list.querySelectorAll("img[data-tex]").forEach((im) => im.onerror = () => { im.onerror = null; im.src = `/img/${encodeURIComponent(im.dataset.tex)}`; });
-  projectLdraw();
+  $("pgHead").innerHTML = `<div class="hrow"><button type="button" class="back" data-home>‹ Home</button><span class="grow"></span>
+      ${p.kind === "set" ? "" : '<button type="button" class="small" data-add="here">+ Add part</button>'}<button type="button" class="dots" data-menu="page" aria-label="More">⋯</button></div>
+    <div class="set">${p.sku ? thumb("set", p.sku) : ""}<div style="min-width:0">${p.sku && title !== p.name ? `<span class="no">${esc(p.sku)}</span>` : ""}<b>${esc(title)}</b></div></div>
+    ${bar3(n)}<div class="hrow" style="margin-top:8px"><b class="grow">${n.total ? (n.missing ? `${n.missing} missing of ${n.total}` : `Complete: ${n.total} part${n.total === 1 ? "" : "s"}`) : "No parts yet"}</b>
+      ${n.missing ? '<button type="button" class="primary small" data-next>Next missing</button>' : ""}</div>
+    ${lacking ? `<div class="hint" style="color:var(--bad)">${lacking} part${lacking > 1 ? "s" : ""} with textures missing. <button type="button" class="linkish" data-refetch title="Look for them again, and download the ones not found again from the LEGO Builder app">Download again</button></div>` : ""}`;
+  $("pFam").style.display = P.data === p ? "" : "none";
+  $("pgBody").innerHTML = GROUPS.map(([g, name, cls, tip]) => {
+    const of = items.filter((it) => groupOf(it) === g);
+    if (!of.length) return "";
+    return `<div class="pgrp" title="${tip}"><i class="${cls}"></i>${name} ${of.length}</div>`
+      + (one ? of.map((it) => partRow(it, p.folder)).join("") : `<div class="four">${of.map((it) => partCell(it, p.folder)).join("")}</div>`);
+  }).join("") || `<div class="muted">${one ? "Add a part to start." : "Use + Add part to put printed parts here."}</div>`;
+}
+function renderProject() {
+  if (H.view === "home") renderHome(); else if (H.view === "page") renderPage();
+  panelLdraw();
 }
 // Which parts the LDraw library has, for the ones the server had not checked yet (as the Builder list does).
-async function projectLdraw() {
-  const p = P.data, parts = p ? [...new Set(p.items.filter((it) => it.ldraw === undefined && it.part).map((it) => it.part))] : [];
-  if (!parts.length || P.ldrawPending) return;
+async function panelLdraw() {
+  if (P.ldrawPending || H.view === "library") return;
+  const lists = () => [...(H.home ? [H.home.singles, ...H.home.sets] : []), H.page, P.data].filter(Boolean).flatMap(allOf);
+  const parts = [...new Set(lists().filter((it) => it.ldraw === undefined && it.part).map((it) => it.part))];
+  if (!parts.length) return;
   P.ldrawPending = true;
-  try {
-    const found = await api("/api/builder/ldraw", { parts });
-    if (P.data !== p) return;
-    for (const it of p.items) if (it.ldraw === undefined && it.part) it.ldraw = found[it.part] || "";
-    if (parts.some((x) => found[x])) renderProject();
-  } catch (e) {  // no marks then
-  } finally { P.ldrawPending = false; }
+  let found = null;
+  try { found = await api("/api/builder/ldraw", { parts }); } catch (e) {}  // no marks then
+  P.ldrawPending = false;
+  if (!found) return;
+  for (const it of lists()) if (it.ldraw === undefined && it.part in found) it.ldraw = found[it.part];
+  if (parts.some((x) => found[x])) renderProject();
 }
-$("plist").onclick = (e) => {
-  const row = e.target.closest("[data-key]"); if (!row) return;
-  const act = e.target.closest("[data-act]");
-  if (!act) return openItem(row.dataset.key);
-  if (act.dataset.act === "remove") return removeItem(row.dataset.key);
-  if (act.dataset.act === "refetch") return refetchTextures([row.dataset.key]);
-  setStatus(row.dataset.key, act.dataset.act === "skip" ? "skipped" : "todo");
-};
+// Clicks (and Enter) in the panel
+function panelClick(e) {
+  const t = e.target, menu = t.closest("[data-menu]"), cell = t.closest("[data-key]"), open = t.closest("[data-open]"), add = t.closest("[data-add]");
+  if (menu) { e.stopPropagation(); return panelMenu(menu, cell, open); }
+  if (add) {
+    const q = $("hq").value.trim();
+    return add.dataset.add === "set" ? openAdd("sets", null, H.view === "home" ? q : "")
+      : openAdd("parts", add.dataset.add === "here" && H.page.kind !== "singles" ? H.page.folder : null, H.view === "home" ? q : "");
+  }
+  if (t.closest("[data-home]")) return goHome();
+  if (t.closest("[data-next]")) return openNext();
+  if (t.closest("[data-refetch]")) return refetchTextures();
+  if (cell) return openPart(cell.dataset.folder, cell.dataset.key);
+  if (open && open.dataset.open) openPage(open.dataset.open);
+}
+for (const id of ["homePane", "pagePane"]) {
+  $(id).addEventListener("click", panelClick);
+  $(id).addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("[role=button]")) { e.preventDefault(); panelClick(e); } });
+}
+async function openPart(folder, key) {
+  if (!H.page || H.page.folder !== folder || H.view !== "page") await openPage(folder);
+  if (H.page && H.page.folder === folder) await openItem(key, folder);
+}
+function openNext() {
+  const p = H.page, list = allOf(p).filter((it) => groupOf(it) === "missing" && !(it.missing_textures || []).length);
+  const at = P.data === p ? list.findIndex((it) => it.key === S.pkey) : -1;
+  const it = list[(at + 1) % list.length];
+  if (it) openItem(it.key, p.folder);
+}
+// The ⋯ menus: one at a time, closed by a click anywhere else or Esc
+function popMenu(btn, items) {
+  const m = $("hMenu"), again = btn.classList.contains("on");
+  closePop();
+  if (again) return;
+  m.innerHTML = items.map((x, i) => x ? `<button type="button" data-i="${i}"${x[3] ? ` title="${esc(x[3])}"` : ""}>${esc(x[0])}${x[2] ? `<span class="sub">${esc(x[2])}</span>` : ""}</button>` : '<div class="sep"></div>').join("");
+  m.onclick = (e) => { const b = e.target.closest("[data-i]"); if (!b) return; closePop(); items[+b.dataset.i][1](); };
+  m.classList.add("on"); btn.classList.add("on");
+  const r = btn.getBoundingClientRect(), w = m.getBoundingClientRect();
+  m.style.left = Math.max(4, Math.min(r.right - w.width + 60, innerWidth - w.width - 4)) + "px";
+  m.style.top = (r.bottom + 4 + w.height > innerHeight ? Math.max(4, r.top - w.height - 4) : r.bottom + 4) + "px";
+}
+function closePop() { $("hMenu").classList.remove("on"); document.querySelectorAll(".dots.on").forEach((b) => b.classList.remove("on")); }
+document.addEventListener("click", (e) => { if (!e.target.closest("#hMenu")) closePop(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePop(); });
+for (const id of ["homeBody", "pgBody"]) $(id).addEventListener("scroll", closePop);
+const reveal = (path) => api("/api/open-folder", { path }).catch((e) => { $("err").textContent = e.message; });
+const KEEP = "Files stay on your computer";
+function panelMenu(btn, cell, open) {
+  const what = btn.dataset.menu;
+  if (what === "sets") return popMenu(btn, [["New project…", () => projectNew(), "A list of your own, in a folder you pick"], ["Open a project folder…", () => projectOpen()]]);
+  if (what === "part") {
+    const p = H.page, it = allOf(p).find((x) => x.key === cell.dataset.key); if (!it) return;
+    const file = it.export && it.state !== "missing" ? (/^([\/\\]|[A-Za-z]:)/.test(it.export.file) ? "" : p.folder + "/") + it.export.file : "";
+    return popMenu(btn, [[it.fetch ? "Fetch and open" : "Open", () => openItem(it.key, p.folder)], ...(file ? [["Show saved file", () => reveal(file)]] : []),
+      ...(it.fetch ? [] : [it.state === "skipped" ? ["Don't skip", () => setStatus(p, it.key, "todo")] : ["Skip", () => setStatus(p, it.key, "skipped"), "", "Leave it out of the count"]]),
+      null, ["Remove from list", () => removePart(p, it), KEEP]]);
+  }
+  const folder = what === "page" ? H.page.folder : open.dataset.open;
+  const c = what === "page" ? H.page : H.home.sets.find((x) => x.folder === folder);
+  const pics = [H.pic === "part" ? "Show textures" : "Show pictures of the parts", () => {
+    H.pic = H.pic === "part" ? "tex" : "part"; try { store.setItem("tex2ldraw.pagePic", H.pic); } catch (e) {} renderProject(); }];
+  popMenu(btn, [...(what === "page" ? [pics] : [["Open", () => openPage(folder)]]),
+    ...(c.kind === "singles" ? [] : [["Add another part…", () => openAdd("parts", folder)]]),
+    [c.kind === "set" ? "Show set folder" : "Show project folder", () => reveal(folder)],
+    ...(c.kind === "singles" ? [] : [null, ["Remove from list", () => removeSet(c), KEEP]])]);
+}
+// Off the list, with a way back; no file is deleted. Undo stays until something else is shown.
+function undoBar(name, undo) {
+  const b = $("hUndo");
+  b.classList.toggle("on", !!name);
+  if (!name) return;
+  b.innerHTML = `<div class="grow"><b>${esc(name)}</b><br>Removed from the list. Your files are still on your computer.</div><button type="button" class="linkish">Undo</button>`;
+  b.querySelector("button").onclick = async () => { undoBar(null); try { await undo(); } catch (e) { $("err").textContent = e.message; } };
+}
+async function removePart(p, it) {
+  const was = P.data && P.data.folder === p.folder && S.pkey === it.key, pic = S.image, req = { folder: p.folder, keys: [it.key] };
+  try {
+    flushItemSave(); await P.saving;  // its last change is kept with it
+    if (was) S.pkey = null;
+    took((await api("/api/project/remove", req)).project);
+    updateSaveBox(); if (was) loadFamilies();
+    undoBar(itName(it), async () => {
+      took((await api("/api/project/restore", req)).project);
+      if (was && !S.pkey && S.image === pic && P.data && P.data.folder === p.folder) { S.pkey = it.key; renderProject(); }
+      updateSaveBox(); if (was) loadFamilies();
+    });
+  } catch (e) { $("err").textContent = e.message; }
+}
+async function removeSet(c) {
+  const key = P.data && P.data.folder === c.folder ? S.pkey : null, pic = S.image;
+  try {
+    flushItemSave(); await P.saving;
+    const j = await api("/api/home/unlist", { folder: c.folder });
+    if (H.page && H.page.folder === c.folder) H.page = null;
+    if (j.was_open) showProject({ project: null });
+    H.home = j; setTab("home"); renderProject();
+    undoBar(c.name, async () => {
+      H.home = await api("/api/home/relist", { folder: c.folder, at: j.at });
+      if (j.was_open && !P.data) {
+        showProject(await api("/api/project/open", { path: c.folder }));
+        if (key && S.image === pic) { S.pkey = key; updateSaveBox(); }
+      }
+      renderProject();
+    });
+  } catch (e) { $("err").textContent = e.message; }
+}
 function mergeItem(item, counts) {
   if (!P.data) return;
   const i = P.data.items.findIndex((x) => x.key === item.key);
   if (i >= 0) P.data.items[i] = item;
   P.data.counts = counts;
-  renderProject();
+  if (H.view === "page") renderProject();
 }
 function nextTodo(after) {
   const items = P.data ? P.data.items : [], i = items.findIndex((x) => x.key === after);
-  const todo = (x) => FILTERS.todo.includes(x.state) && x.textures.length && x.key !== after;
+  const todo = (x) => (groupOf(x) === "missing" || x.state === "outdated") && x.textures.length && x.key !== after;
   return items.slice(i + 1).find(todo) || items.slice(0, Math.max(0, i)).find(todo);
 }
-async function setStatus(key, status) {
-  try { const j = await api("/api/project/item", { key, status, folder: P.data && P.data.folder }); if (!j.stale) mergeItem(j.item, j.counts); }
-  catch (e) { $("err").textContent = e.message; }
-}
-async function removeItem(key) {
-  const it = P.data.items.find((x) => x.key === key);
-  if (!confirm(`Remove ${it ? it.name || it.label : key} from the project? Its settings are forgotten; an exported .dat stays.`)) return;
-  if (S.pkey === key) { clearTimeout(P.saveT); S.pkey = null; }
-  showProject(await api("/api/project/remove", { keys: [key] }));
+async function setStatus(p, key, status) {
+  try {
+    const j = await api("/api/project/item", { key, status, folder: p.folder });
+    if (j.stale) return;
+    const i = p.items.findIndex((x) => x.key === key);
+    if (i >= 0) p.items[i] = j.item;
+    renderProject();
+  } catch (e) { $("err").textContent = e.message; }
 }
 
-// Find the project's missing textures again, downloading again the ones not on disk (keys: those parts, else all)
+// Find the shown project's missing textures again, downloading again the ones not on disk (keys: those parts, else all)
 async function refetchTextures(keys, open) {
   busyOn("Downloading the missing textures…");
   let j;
-  try { j = await api("/api/project/refetch", { keys: keys || [] }); }
+  const folder = (H.view === "page" && H.page || P.data).folder;
+  try { j = await api("/api/project/refetch", { keys: keys || [], folder }); }
   catch (e) { $("err").textContent = e.message; return; }
   finally { busyOff(); }
-  showProject(j);
+  took(j.project);
   $("err").textContent = j.missing ? `${j.missing} part${j.missing > 1 ? "s" : ""} still without textures`
     + (j.errors.length ? `: ${j.errors.join(" · ")}` : "") : "";
-  if (open && !j.missing) openItem(open);
+  if (open && !j.missing) openItem(open, folder);
 }
-// Open a project part: its textures, then the settings it was left with.
-async function openItem(key) {
+// Open a part on the list (folder: its project's, else the open one's): its textures, then the settings
+// it was left with. One of a set not fetched yet is fetched first.
+async function openItem(key, folder) {
+  if (folder && !(P.data && P.data.folder === folder)) {
+    flushItemSave(); await P.saving;
+    try { showProject(await api("/api/project/open", { path: folder })); }
+    catch (e) { $("err").textContent = e.message; return; }
+  }
+  const lacks = P.data && (P.data.unfetched || []).find((x) => x.key === key);
+  if (lacks) {
+    try { const j = await builderFetch({ sku: P.data.sku, keys: [lacks.fetch] }, itName(lacks)); if (!j.keys.length && !j.cancelled && !$("err").textContent) $("err").textContent = `${itName(lacks)} has no textures in the Builder app.`; }
+    catch (e) { $("err").textContent = e.message; }
+    return;
+  }
   const it = P.data && P.data.items.find((x) => x.key === key); if (!it) return;
   if (!it.textures.length) {
     $("err").innerHTML = `The textures of ${esc(it.name || it.label)} are missing: ${esc(it.missing_textures.join(", "))}
       <button type="button" id="errRefetch">Download again</button>`;
-    $("errRefetch").onclick = () => refetchTextures([key], key);
+    $("errRefetch").onclick = () => { $("err").textContent = ""; refetchTextures([key], key); };
     return;
   }
   flushItemSave();
@@ -9638,16 +9811,16 @@ async function openItem(key) {
   if (it.settings) applySettings(upgradeSettings(it, it.settings));
   showRbPart();
   $("saved").textContent = "";
-  document.querySelectorAll(".pitem").forEach((d) => d.classList.toggle("sel", d.dataset.key === key));
+  document.querySelectorAll(".pitem, .pcell").forEach((d) => d.classList.toggle("sel", d.dataset.key === key && d.dataset.folder === P.data.folder));
   updateSaveBox();
 }
 function pickLibrary(ref, design) {
   if (S.photoWords && $("hdrKeywords").value === S.photoWords) $("hdrKeywords").value = "";  // the last photo's part's own
   S.photoWords = null;
   flushItemSave(); S.pkey = null;
-  document.querySelectorAll(".pitem.sel").forEach((d) => d.classList.remove("sel"));
+  document.querySelectorAll(".pitem.sel, .pcell.sel").forEach((d) => d.classList.remove("sel"));
   $("saved").textContent = "";
-  selectImage(ref, design).then(updateSaveBox);
+  return selectImage(ref, design).then(updateSaveBox);
 }
 
 // The panel's settings before any part is opened (settings stored by older versions may lack some).
@@ -9759,39 +9932,41 @@ function saveItemSoon() {
 function flushItemSave() {
   if (!P.saveT) return;
   clearTimeout(P.saveT); P.saveT = null;
-  storeItemSettings();
+  P.saving = storeItemSettings();  // to wait for before the part leaves the list or the project is read
 }
 function storeItemSettings() {
   if (!S.pkey || !P.data || !S.image) return;
-  api("/api/project/item", { key: S.pkey, folder: P.data.folder, settings: collectSettings() })
+  return api("/api/project/item", { key: S.pkey, folder: P.data.folder, settings: collectSettings() })
     .then((j) => j.stale || mergeItem(j.item, j.counts)).catch((e) => { $("err").textContent = "Project: " + e.message; });
 }
+// Where a part opened from All textures goes when it is kept: the project whose page was shown last, else the single parts
+const keepDest = () => H.page && H.page.kind === "project" ? H.page.folder : null;
 function updateSaveBox() {
-  const inProject = !!(S.pkey && P.data);
+  const listed = !!(S.pkey && P.data), inProject = listed && P.data.kind !== "singles";
   if (inProject && !$("outDir").disabled) S.outDirUser = $("outDir").value;
   if (!inProject && $("outDir").disabled) $("outDir").value = S.outDirUser || "out";
   $("outDir").disabled = inProject;
   if (inProject) $("outDir").value = P.data.parts_dir;
   $("projHint").style.display = "";
-  $("projHint").textContent = inProject
-    ? `This part is in project ${P.data.name}, so it is saved to the project's parts folder. ` +
-      "Settings > Save .dat files to is used for parts outside a project."
-    : "Set in Settings > Save .dat files to. Parts in a project go to the project's parts folder instead.";
-  $("outDir").title = inProject ? "The project's parts folder: parts in a project are always saved here" : "";
-  $("addToProject").style.display = P.data && !inProject && S.image && !S.image.startsWith("upload:") ? "" : "none";
+  $("projHint").textContent = inProject ? `Saved to the parts folder of ${P.data.name}.` : "Set in Settings > Save .dat files to. A set's parts go to the set's own folder instead.";
+  $("outDir").title = inProject ? "The set's or project's parts folder: its parts are always saved here" : "";
+  $("addToProject").textContent = `Add to ${destName(keepDest())}`;
+  $("addToProject").style.display = !listed && S.image && !S.image.startsWith("upload:") ? "" : "none";
 }
 $("outOpen").onclick = () => api("/api/open-folder", { path: $("outDir").value })
   .catch((e) => { $("err").textContent = e.message; });
-$("addToProject").onclick = async () => {
-  const textures = [S.image, ...Object.values(S.sides).map((x) => x.image)];
+$("addToProject").onclick = () => keepOpen(keepDest());
+// Keep the open print on the list: in the project dest, else the single parts.
+async function keepOpen(dest) {
+  const pic = S.image, textures = [pic, ...Object.values(S.sides).map((x) => x.image)];
   try {
-    const j = await api("/api/project/add", { textures });
-    showProject(j);
-    const it = P.data.items.find((x) => x.textures.some((t) => t.name === S.image));
-    if (it) { S.pkey = it.key; storeItemSettings(); renderProject(); }
-    updateSaveBox();
+    await openDest(dest);
+    showProject(await api("/api/project/add", { textures }));
+    const it = P.data.items.find((x) => x.textures.some((t) => t.name === pic));
+    if (it && S.image === pic) { S.pkey = it.key; storeItemSettings(); }
+    showPage(P.data); updateSaveBox();
   } catch (e) { $("err").textContent = e.message; }
-};
+}
 
 async function pickFolder(title, start) {
   const j = await api("/api/pick-folder", { start: start || (P.data ? P.data.folder : ""), title });
@@ -9802,44 +9977,16 @@ async function projectNew(title = "Folder for the new project (pick an empty one
   const path = await pickFolder(title);
   if (!path) return false;
   flushItemSave();  // the open part's last change goes to its own project, before the switch
-  try { showProject(await api("/api/project/open", { path, create: true })); setTab("project"); return true; }
+  try { showProject(await api("/api/project/open", { path, create: true })); showPage(P.data); loadHome(); return true; }
   catch (e) { $("err").textContent = e.message; return false; }
 }
 async function projectOpen(path) {
   path = path || await pickFolder("Open a project folder");
   if (!path) return;
   flushItemSave();
-  try { showProject(await api("/api/project/open", { path })); setTab("project"); }
+  try { showProject(await api("/api/project/open", { path })); showPage(P.data); loadHome(); }
   catch (e) { $("err").textContent = e.message; }
 }
-// The bar's menus: one open at a time, closed by a click anywhere else or Esc.
-function toggleMenu(m, btn) {
-  const open = !m.classList.contains("on");
-  document.querySelectorAll("#topbar .menu.on").forEach((x) => x.classList.remove("on"));
-  document.querySelectorAll("#topbar .mwrap > button.on").forEach((x) => x.classList.remove("on"));
-  m.classList.toggle("on", open); btn.classList.toggle("on", open);
-}
-function closeMenus() { document.querySelectorAll("#topbar .menu.on, #topbar .mwrap > button.on").forEach((x) => x.classList.remove("on")); }
-$("pMenuBtn").onclick = (e) => {
-  e.stopPropagation();
-  const m = $("pMenu"), recent = P.recent.filter((r) => !P.data || r !== P.data.folder);
-  m.innerHTML = `<button data-new="1" title="Start a project in a new or empty folder">New project…</button><button data-pick="1" title="Open a project folder">Open…</button>`
-    + (recent.length ? `<div class="sep"></div><div class="lbl">Recent</div>` + recent.map((r) => `<button data-open="${esc(r)}" title="${esc(r)}">${esc(r)}</button>`).join("") : "")
-    + (P.data ? `<div class="sep"></div><button data-close="1">Close project</button>` : "");
-  toggleMenu(m, $("pMenuBtn"));
-};
-$("pMenu").onclick = async (e) => {
-  const b = e.target.closest("button"); if (!b) return;
-  closeMenus();
-  if (b.dataset.new) projectNew();
-  else if (b.dataset.pick) projectOpen();
-  else if (b.dataset.open) projectOpen(b.dataset.open);
-  else if (b.dataset.close) { flushItemSave(); showProject(await api("/api/project/close", {})); }
-};
-$("addBtn").onclick = (e) => { e.stopPropagation(); toggleMenu($("addMenu"), $("addBtn")); };
-$("addMenu").addEventListener("click", (e) => { if (e.target.closest("button")) closeMenus(); });
-document.addEventListener("click", (e) => { if (!e.target.closest("#topbar .menu")) closeMenus(); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenus(); });
 /* ---------- boot ---------- */
 /* ---------- Parts mode: a part LDraw lacks, plain, from LEGO's own mesh (releases issue #43) ---------- */
 // The mesh cleaned up (corners merged, reduced within a distance) with edge lines as Edger2 adds them,
@@ -10776,7 +10923,7 @@ plainSelShow();
 
 async function boot() {
   // the tab left open last time, at once: not after the first answers from the server
-  let tab = "project"; try { tab = store.getItem("tex2ldraw.tab") || tab; } catch (e) {}
+  let tab = "home"; try { tab = store.getItem("tex2ldraw.tab") || tab; } catch (e) {}
   setTab(tab);
   const set = await api("/api/settings");
   B.developer = !!set.developer;  // whole sets as LDraw models: from source only
@@ -10798,6 +10945,8 @@ async function boot() {
   labels(); showPlace(); renderSplit(); render(); loadList();
   refreshRb().catch(() => {});  // relabels the list when Rebrickable names arrive
   await loadProject();
+  if (H.view === "page") { if (P.data) showPage(P.data); else setTab("home"); }
+  await loadHome(); renderProject(); updateSaveBox();
   try { setMode(window.START || store.getItem("tex2ldraw.mode") || "prints"); } catch (e) { console.error(e); }  // START: --review
   if (window.SEARCH) searchFor(window.SEARCH);  // --search: started by LDraw Part Studio
   setInterval(pollInbox, 1500);
@@ -10808,7 +10957,6 @@ async function boot() {
 // (POST /api/inbox, or --search when it starts tex2ldraw).
 function searchFor(q) {
   setMode("prints"); setTab("library");
-  S.recent = false;
   $("search").value = q;
   loadList();
 }

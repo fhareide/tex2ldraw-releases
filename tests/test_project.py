@@ -125,3 +125,138 @@ def test_per_side_colour_counts_hash():
     assert project.settings_hash(front) == project.settings_hash(back) != project.settings_hash(old)
     other = dict(front, sides={**front["sides"], "Back": {"image": "b", "colors": 2, "colorsAuto": False}})
     assert project.settings_hash(other) != project.settings_hash(front)
+
+
+# -- the home page: sets, single parts, taking things off the list ------------
+@pytest.fixture
+def home(tmp_path, monkeypatch):
+    monkeypatch.setenv("TEX2LDRAW_CONFIG", str(tmp_path / "cfg" / "settings.json"))
+    monkeypatch.setenv("TEX2LDRAW_PROJECTS", str(tmp_path / "projects"))
+    monkeypatch.setattr(project.config, "_cache", None)
+    yield tmp_path
+    project.config._cache = None
+
+
+def test_removed_part_keeps_its_settings(tmp_path):
+    p = Project.open(str(tmp_path), create=True)
+    torso, leg, _ = p.add_textures(TORSO + LEGS)
+    out = os.path.join(p.parts_dir, "a.dat")
+    open(out, "w").close()
+    p.mark_exported(torso, out, {"colors": 8})
+    p.remove([torso])
+    p = Project.open(str(tmp_path))
+    assert [it["key"] for it in p.items][0] == leg and os.path.isfile(out)
+    assert p.restore([torso, "nothing"]) == [torso]
+    assert p.item(torso)["settings"] == {"colors": 8} and p.state(p.item(torso)) == "done"
+    # added again instead of undone: as it was too, and new to the list
+    p.remove([torso])
+    assert p.add_textures(TORSO, {"name": "Torso"}) == [torso]
+    assert p.item(torso)["settings"] == {"colors": 8} and p.item(torso)["name"] == "Torso"
+    assert p.data["removed"] == {}
+
+
+def test_set_listing(tmp_path):
+    p = Project.open(str(tmp_path), create=True)
+    assert p.kind == "project" and p.unfetched() == []
+    p.set_listing("10305", [{"key": "a", "pieces": ["1000023_0_11003626"], "name": "Torso"},
+                            {"key": "b", "pieces": ["1000352_1_11003816", "1000352_2_11003817"], "name": "Legs"},
+                            {"key": "c", "pieces": ["1000352_1_11003816", "1000352_2_11003817"], "name": "Legs, red"}])
+    assert p.kind == "set" and p.sku == "10305"
+    assert [e["key"] for e in p.unfetched()] == ["a", "b"]  # one print, two colours: one piece
+    keys = p.add_textures(LEGS)
+    assert [e["key"] for e in p.unfetched()] == ["a"]
+    p.remove(["set:a", *keys])  # not fetched yet, and fetched: neither comes back as missing
+    assert p.unfetched() == [] and p.items == []
+    p.restore(["set:a"])
+    assert [e["key"] for e in p.unfetched()] == ["a"]
+
+
+def test_home_list(home):
+    dirs = [str(home / str(i)) for i in range(12)]
+    for d in dirs:
+        Project.open(d, create=True)
+        project.remember(d)
+    assert project.listed() == dirs[::-1]  # all of them, not the ten last opened
+    project.remember(dirs[3])  # opening one does not move it
+    assert project.listed() == dirs[::-1]
+    at = project.unlist(dirs[3])
+    assert dirs[3] not in project.listed() and project.last() is None and os.path.isdir(dirs[3])
+    project.relist(dirs[3], at)
+    assert project.listed() == dirs[::-1]
+
+
+def test_home_list_starts_with_the_recent_ones(home):
+    a, b = str(home / "a"), str(home / "b")
+    for d in (a, b):
+        Project.open(d, create=True)
+    os.makedirs(home / "cfg", exist_ok=True)
+    (home / "cfg" / "projects.json").write_text(__import__("json").dumps({"recent": [a, b], "last": a}))
+    assert project.listed() == [a, b]
+    project.unlist(a)
+    assert project.listed() == [b]
+
+
+def test_single_parts(home):
+    assert project.singles() is None
+    p = project.singles(create=True)
+    project.remember(p.folder)
+    assert p.kind == "singles" and project.listed() == [] and p.name == project.SINGLES
+    assert p.parts_dir == os.path.abspath(project.config.get("out_dir"))
+    assert project.singles().folder == p.folder
+
+
+def test_find_set(home):
+    old, mine = str(home / "10305 Castle"), str(home / "knights")
+    for d in (old, mine):
+        Project.open(d, create=True).add_textures(TORSO, source={"sku": "10305"})
+        project.remember(d)
+    assert project.find_set("10305") == old  # one from before, named after the set; not a list of one's own
+    new = project.free_folder(str(home), "10305 Castle")
+    assert new.endswith("10305 Castle 2")
+    Project.open(new, create=True).set_listing("10305", [])
+    project.remember(new)
+    project.unlist(new)
+    assert project.find_set("10305") == new and project.find_set("1") is None
+
+
+def test_app_home(home, monkeypatch):
+    """A set added is a card with its whole list; what is shown is not what is open."""
+    from types import SimpleNamespace as NS
+    from tex2ldraw.ui import server
+    part = NS(decoration=[(TORSO[0][:-4], None, None), (TORSO[1][:-4], None, None)], design="3626")
+    els = [NS(key="t", decorated=True, parts=[part]), NS(key="plain", decorated=False, parts=[])]
+    ba = server.builder_app
+    monkeypatch.setattr(ba, "catalog", lambda: NS(sets={"10305": {"name": "Castle"}}, elements={}))
+    monkeypatch.setattr(ba, "set_elements", lambda sku: els)
+    monkeypatch.setattr(ba, "set_stickers", lambda sku: [])
+    monkeypatch.setattr(ba, "element_dict", lambda e, cat: {"key": e.key, "name": "Torso", "element": "63", "part": "973pr1", "color": "Red"})
+    monkeypatch.setattr(ba, "ldraw_parts", lambda: {"973pr1": "973p01"})
+    app = server.App.__new__(server.App)
+    app.project, app._cards, app._dirs, app._files, app._color_by_name = None, {}, {}, [], {}
+    app._part_label = lambda d: d or ""
+    assert app.api_home() == {"singles": None, "sets": [], "textures": 0}
+    one = app.api_home_singles()["project"]
+    got = app.api_home_set({"sku": "10305"})["project"]
+    assert got["kind"] == "set" and got["name"] == "10305 Castle" and got["folder"].startswith(str(home / "projects"))
+    assert [(u["fetch"], u["ldraw"], u["name"]) for u in got["unfetched"]] == [("t", "973p01", "Torso")]
+    assert app.api_project({"folder": [one["folder"]]})["project"]["kind"] == "singles"
+    assert app.project.folder == got["folder"]  # only shown, not opened
+    # work on a part of the one that is not open is kept there
+    key = project.singles().add_textures(TORSO)[0]
+    assert app.api_project_item({"key": key, "folder": one["folder"], "settings": {"colors": 3}})["item"]["settings"] == {"colors": 3}
+    assert app.api_project_item({"key": key, "folder": got["folder"], "settings": {}}) == {"stale": True}
+    h = app.api_home()
+    assert [i["state"] for i in h["singles"]["items"]] == ["todo"] and h["sets"][0]["sku"] == "10305"
+    j = app.api_home_unlist({"folder": got["folder"]})
+    assert j["was_open"] and j["sets"] == [] and app.project is None and os.path.isdir(got["folder"])
+    # adding the set again is the same project
+    assert app.api_home_set({"sku": "10305"})["project"]["folder"] == got["folder"]
+    assert len(app.api_home()["sets"]) == 1
+
+
+def test_stickers_leave_the_shared_bases_alone(home, monkeypatch):
+    from tex2ldraw.ui import server
+    app = server.App.__new__(server.App)
+    app.project = Project.open(str(home / "p"), create=True)
+    app.project.add_textures(["6586448_01.png"], {"design": "sticker-6586448"})
+    assert app.api_families() == {"families": [], "made": []}

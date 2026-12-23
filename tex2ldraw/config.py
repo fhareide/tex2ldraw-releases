@@ -198,6 +198,12 @@ def old_download_dirs(sub: str) -> list[str]:
             if os.path.normcase(o) != new and os.path.isdir(os.path.join(o, sub))]
 
 
+def projects_dir() -> str:
+    """Where the app makes a folder for each set added, and for the single parts
+    (TEX2LDRAW_PROJECTS overrides it)."""
+    return os.environ.get("TEX2LDRAW_PROJECTS") or os.path.join(defaults()["out_dir"], "projects")
+
+
 def builder_dir() -> str:
     """Where parts fetched from the LEGO Builder app go (textures/, GeomDump/OBJ/, cache/)."""
     return os.path.join(downloads_dir(), "builder-app")

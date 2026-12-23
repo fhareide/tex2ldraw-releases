@@ -49,14 +49,14 @@ revision** in the same dialog overrides the choice for one print
 (`autoparts/revisions.json`). The torso, the head, the tiles and the parts listed
 above have one mapping for every revision.
 
-**Custom parts**: **+ Add parts → Import custom part** takes an image, a mesh
+**Custom parts**: **+ Add part → Your own image or mesh** takes an image, a mesh
 or both. An image on its own is converted as a flat tile. A mesh is an OBJ with
 UVs, the objects that carry prints (each named as a face) and optionally an
 LDraw part to fit it to; it then appears in the part list, and with an image
 too that image opens on it. Custom parts are kept in the settings folder
 (`custom/`).
 
-**From a photo**: **+ Add parts → From a photo of a part** straightens a photo of a printed flat face by its
+**From a photo**: **+ Add part → Photo of a part** straightens a photo of a printed flat face by its
 four corners (`photo.py`). The part is picked from a list of tiles, bricks, panels, slopes, signs and others with
 one flat print face, and the print goes on that face of the real part (`flatparts.py`; the list is made from the
 LDraw library by `python -m bench.make_flat_parts`). A Rebrickable link or part number gets the picture, the part
@@ -205,8 +205,8 @@ list) asks for:
   zip's), or as `ldrawunf.zip` next to `complete.zip` or in the library
   folder. Official files always win over unofficial ones of the same name;
   written patterns only ever use official primitives.
-- **Save .dat files to**: where Save writes parts that are not in a project.
-  A part in a project is always saved to that project's own `parts` folder;
+- **Save .dat files to**: where Save writes single parts. A set's or project's
+  parts are always saved to its own `parts` folder;
   the Save box shows which folder a part goes to, with **Open** to show it.
 - **Rebrickable** (optional): which LDraw part a LEGO part is. Parts fitted on
   first use go to the LDraw parts Rebrickable lists for the design (its
@@ -226,7 +226,7 @@ list) asks for:
   folder (`rebrickable/parts.json`). Part geometry always comes from the LDraw
   library.
 
-Prints and LEGO's own meshes are the ones the app fetches (**+ Add parts**) or imports itself;
+Prints and LEGO's own meshes are the ones the app fetches (**+ Add set**, **+ Add part**) or imports itself;
 PNGs can also be dropped on the page. The app reads no folder of your own for them: a mesh
 of the same number kept elsewhere could be an older one, without what the app needs of it.
 The released apps bring the meshes of the supported parts and the 40 designs with the most textures
@@ -413,27 +413,44 @@ plus a refit.
 .venv\Scripts\python -m tex2ldraw legs.png --surface legleft-front --also legleft-side=side.png -o 3817cpX.dat
 ```
 
-## Projects
+## Single parts, sets and projects
 
-The **Project** tab keeps the parts you are converting together. A project is a
-folder: `tex2ldraw-project.json` lists its printed pieces (one decoration on one
-mould, i.e. one `.dat`), the settings last used on each and where it was
-exported, and **Save** writes the `.dat` files to its `parts/` folder. Parts
-fetched from the Builder app go into the open project (you are asked for a
-folder when none is open); a texture from the **Library** tab joins it with
-**Add to project**. Each part remembers its colours, placement, part and file
-name as you work, and shows as *To do*, *Done*, *Changed* (settings changed
-since the export), *File missing* or *Skipped*. Textures and OBJs stay where
-they are; the project only names them. The last project reopens on the next
-start (recent ones are in `projects.json` next to the settings).
-*To do* means not saved yet, *Done* means saved to the project's `parts/`
-folder and unchanged since. A single pattern needs no project: open its
-texture in the **Library** tab and press **Save**.
+The left panel opens on **Home**. **Single parts**, always at the top, keeps the
+prints you added one by one; below it each set you added is a card. Click one to
+see its parts as pictures: **Missing** (LDraw doesn't have the part and you
+haven't saved it), **Saved by you** and **In LDraw**. **Next missing** opens the
+next one to make. The search above finds a set or a part on any of them.
+
+- **+ Add set** opens a window to find a set. Its printed parts that LDraw lacks
+  are ticked; change that as you like and press **Add set and fetch … parts**.
+  Parts you leave out are still listed, and fetched when you click them.
+- **+ Add part** opens the same window for one part in any set: search, then
+  **Add**. A part by design and decoration ID, a photo, your own image or mesh
+  and Lego Digital Designer are in that window too.
+- **⋯ → Remove from list** takes a set or a part off the list when you are done
+  with it, with **Undo**. Nothing is deleted from your computer, and adding it
+  again brings its settings back.
+- **All textures**, at the bottom, is every texture on this computer. **Add to
+  Single parts** under Save keeps one you opened there.
+
+Each part remembers its colours, placement, part and file name as you work. A
+part marked **!** was changed since it was saved, or its `.dat` or textures are
+gone. Single parts are saved to the folder in Settings, a set's parts to the
+`parts/` folder of the set's own folder, in `Documents/tex2ldraw/projects`
+(`TEX2LDRAW_PROJECTS` overrides it) or beside the projects you made before.
+
+A set is a project, and you can make projects of your own: **⋯** beside **Add
+set** has **New project…** and **Open a project folder…**. A project is a folder
+with a `tex2ldraw-project.json` that lists its printed pieces (one decoration on
+one mould, i.e. one `.dat`), the settings last used on each, where each was
+saved and, for a set, every printed part it has. Textures and OBJs stay where
+they are; the project only names them. The projects on Home are listed in
+`projects.json` next to the settings.
 
 ### Shared base: many prints of a part LDraw lacks
 
 When two or more prints in a project are on the same mould that LDraw doesn't
-have (an animal, say, built from LEGO's own mesh), the project list and the
+have (an animal, say, built from LEGO's own mesh), its page and the
 **Shared base** panel offer **Make shared base…**. The 3D view then shows the
 part with only the areas the prints paint in colour: the triangles any print
 touches, placed as each print is saved, split into separate areas. Untick a
@@ -461,10 +478,9 @@ symmetric patterns. The Shared base panel lists them with **Auto**,
 The original textures and geometry come from LEGO's Builder app, asked through `lego-bridge`: a
 closed-source program that the released apps include and this repo doesn't. Without it the
 commands and windows below say that this copy can't fetch from the Builder app. To use one you have,
-set `TEX2LDRAW_LEGO_BRIDGE` to its path. **+ Add parts → From the LEGO Builder app…** in the
-UI lists the sets that have 3D instructions there. Pick a set to see its
-elements (printed ones first, already-fetched ones greyed), tick some and
-**Fetch selected**, or fetch one part by design and decoration ID
+set `TEX2LDRAW_LEGO_BRIDGE` to its path. **+ Add set** in the UI lists the
+sets that have 3D instructions there. Pick a set to see its printed parts, tick
+the ones to fetch and press **Add set**, or fetch one part under **+ Add part** by design and decoration ID
 (`3626` + `1000023`; add `;N` for a given revision, otherwise the newest).
 Each mould becomes `GeomDump/OBJ/<design>.obj` (same layout as the GeomDump:
 metres, `Shell` plus one `VME_...` object per decoration surface with its

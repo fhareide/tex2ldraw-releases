@@ -116,6 +116,7 @@ class App:
         from ..plain_part import parts as plain_parts
         threading.Thread(target=plain_parts, daemon=True).start()
         self.project: project.Project | None = None
+        self._cards: dict = {}  # project folder -> what its card on the home page shows (_card)
         if project.last():  # reopen the project left open last time
             try:
                 self.project = project.Project.open(project.last())
@@ -1215,7 +1216,11 @@ class App:
         return out.get()
 
     # -- project -------------------------------------------------------------
-    def _project(self) -> project.Project:
+    def _project(self, folder: str = "") -> project.Project:
+        """The open project, or the one in folder: the page shows a project without opening it, so the
+        part being worked on stays in its own."""
+        if folder and not (self.project and project._same(folder, self.project.folder)):
+            return project.Project.open(folder)
         if not self.project:
             raise ValueError("no project open")
         return self.project
@@ -1227,8 +1232,8 @@ class App:
         tex = next((t for t in it.get("textures") or [] if NAME_RE.match(t)), None)
         return revisions.design_for(tex)[0] if tex else it.get("design") or ""
 
-    def _item_view(self, it: dict) -> dict:
-        p = self.project
+    def _item_view(self, it: dict, p: project.Project | None = None) -> dict:
+        p = p or self.project
         d = {k: it.get(k) for k in ("key", "decoration", "design", "element", "name", "color", "part", "source",
                                     "settings", "export")}
         d["design"] = self._item_design(it)
@@ -1244,16 +1249,113 @@ class App:
             d["ldraw"] = known[it["part"]]
         return d
 
-    def api_project(self, _q=None):
-        recent = project.recent()
-        p = self.project
-        if not p:
-            return {"project": None, "recent": recent}
+    def _project_view(self, p: project.Project) -> dict:
         with p.lock:
-            return {"project": {"folder": p.folder, "name": p.name, "parts_dir": p.parts_dir,
-                                "sources": p.data["sources"], "counts": p.counts(),
-                                "items": [self._item_view(it) for it in p.items],
-                                "assembly": p.assembly}, "recent": recent}
+            return {"folder": p.folder, "name": p.name, "kind": p.kind, "sku": p.sku, "parts_dir": p.parts_dir,
+                    "sources": p.data["sources"], "counts": p.counts(),
+                    "items": [self._item_view(it, p) for it in p.items],
+                    "unfetched": self._unfetched_view(p), "assembly": p.assembly}
+
+    def _unfetched_view(self, p: project.Project) -> list[dict]:
+        """A set's printed parts not fetched yet, as items with no textures ("fetch": the Builder app's key)."""
+        return self._with_ldraw([{"key": project.UNFETCHED + e["key"], "fetch": e["key"], "state": "todo", "textures": [],
+                                  "missing_textures": [], **{k: e.get(k, "") for k in ("element", "name", "color", "part")}}
+                                 for e in p.unfetched()])
+
+    def api_project(self, q=None):
+        """The open project; with a folder, that one, which stays unopened."""
+        folder = ((q or {}).get("folder") or [""])[0]
+        p = self._project(folder) if folder else self.project
+        return {"project": self._project_view(p) if p else None, "recent": project.recent()}
+
+    # -- home: the single parts and every project as a card -------------------
+    def _card(self, folder: str) -> dict | None:
+        """A project as a card: its parts with only what the card and the search need. Read again
+        only when its file changed (settings with drawn outlines can be megabytes)."""
+        path = os.path.join(folder, project.FILE)
+        try:
+            st = os.stat(path)
+            stamp = (st.st_mtime_ns, st.st_size)
+            if self._cards.get(folder, (None,))[0] != stamp:
+                p = project.Project.open(folder)
+                rows = []
+                for it in p.items:
+                    tex = next((t for t in it["textures"] if "_Front_" in t), it["textures"][0] if it["textures"] else "")
+                    rows.append({**{k: it.get(k) or "" for k in ("key", "name", "color", "element", "decoration", "part")},
+                                 "design": it.get("design") or "", "tex": tex, "state": p.state(it),
+                                 "file": p.export_path(it) if it.get("export") else ""})
+                self._cards[folder] = (stamp, p, rows)
+        except (OSError, ValueError, KeyError) as e:
+            print(f"Project {folder} left out: {e}")
+            return None
+        _, p, rows = self._cards[folder]
+        items = []
+        for r in rows:
+            r = dict(r)
+            file = r.pop("file")
+            if r["state"] in ("done", "outdated", "missing"):  # the .dat may have gone since, or come back
+                r["state"] = "missing" if not os.path.isfile(file) else r["state"] if r["state"] != "missing" else "done"
+            if r["tex"] not in self._dirs:
+                r["tex"] = ""
+            r["name"] = r["name"] or self._part_label(r["design"] or None)
+            items.append(r)
+        return {"folder": p.folder, "name": p.name, "kind": p.kind, "sku": p.sku,
+                "items": self._with_ldraw(items) + self._unfetched_view(p)}
+
+    def api_home(self, _q=None):
+        one = project.singles()
+        return {"singles": self._card(one.folder) if one else None,
+                "sets": [c for c in map(self._card, project.listed()) if c], "textures": len(self._files)}
+
+    def _open(self, p: project.Project) -> dict:
+        self.project = p
+        project.remember(p.folder)
+        return self.api_project()
+
+    def api_home_singles(self, _body=None):
+        """Open the single parts, made at the first one."""
+        return self._open(self._project(project.singles(create=True).folder))
+
+    def api_home_set(self, body):
+        """Add a set ({sku, parent?}): its own project with the list of every printed part it has, opened.
+        A set added before is that project again, with the work done in it. No question where it goes:
+        parent when it is there (the folder projects were made in before), else projects_dir."""
+        sku = str(body.get("sku") or "").strip()
+        listing = self._set_listing(sku)
+        folder = project.find_set(sku)
+        if not folder:
+            name = f"{sku} {builder_app.catalog().sets.get(sku, {}).get('name', '')}".strip()
+            parent = str(body.get("parent") or "")
+            folder = project.free_folder(parent if os.path.isdir(parent) else config.projects_dir(), name)
+            project.Project.open(folder, create=True, name=name)
+        p = self._project(folder)
+        p.set_listing(sku, listing)
+        return self._open(p)
+
+    @staticmethod
+    def _set_listing(sku: str) -> list[dict]:
+        """Every printed element and sticker sheet of a set, as Project.set_listing keeps them."""
+        cat, out = builder_app.catalog(), []
+        for e in builder_app.set_elements(sku):
+            if e.decorated:
+                out.append((builder_app.element_dict(e, cat), {t for pt in e.parts for t, _, _ in pt.decoration}))
+        for sh in builder_app.set_stickers(sku):
+            out.append((builder_app.sheet_dict(sh, cat), {st.texture for st in sh.stickers}))
+        return [{"key": d["key"], "pieces": sorted({project.piece_key(f"{t}.png") for t in tex}),
+                 **{k: d.get(k) or "" for k in ("element", "name", "color", "part")}} for d, tex in out if tex]
+
+    def api_home_unlist(self, body):
+        """Take a set or project ({folder}) off the home page. Its folder and files stay."""
+        folder = os.path.abspath(body["folder"])
+        at = project.unlist(folder)
+        was_open = bool(self.project and project._same(self.project.folder, folder))
+        if was_open:
+            self.project = None
+        return {"at": at, "was_open": was_open, **self.api_home()}
+
+    def api_home_relist(self, body):
+        project.relist(os.path.abspath(body["folder"]), int(body.get("at") or 0))
+        return self.api_home()
 
     def api_project_assembly(self, body):
         """Store which piece (or plain part) fills each minifig slot ({assembly: {slot: ...}})."""
@@ -1269,9 +1371,7 @@ class App:
         create = bool(body.get("create"))
         if create and name:
             path = os.path.join(path, project.folder_name(name))
-        self.project = project.Project.open(path, create=create, name=name if create else "")
-        project.remember(self.project.folder)
-        return self.api_project()
+        return self._open(project.Project.open(path, create=create, name=name if create else ""))
 
     def api_project_close(self, _body):
         self.project = None
@@ -1279,30 +1379,32 @@ class App:
         return self.api_project()
 
     def api_project_item(self, body):
-        """Store a part's settings and/or status ({key, folder?, settings?, status?}). A save meant for
-        a project no longer open, or a part removed from it, is dropped: {"stale": true}."""
-        p = self._project()
-        folder = body.get("folder")
-        if (folder and os.path.normcase(os.path.abspath(folder)) != os.path.normcase(os.path.abspath(p.folder))) \
-                or not any(it["key"] == body["key"] for it in p.items):
+        """Store a part's settings and/or status ({key, folder?, settings?, status?}), in the project in
+        folder, open or not. A save meant for a part removed from it is dropped: {"stale": true}."""
+        try:
+            p = self._project(body.get("folder") or "")
+        except FileNotFoundError:  # its folder was moved or deleted meanwhile
+            return {"stale": True}
+        if not any(it["key"] == body["key"] for it in p.items):
             return {"stale": True}
         it = p.update(body["key"], settings=body.get("settings"), status=body.get("status"))
-        return {"item": self._item_view(it), "counts": p.counts()}
+        return {"item": self._item_view(it, p), "counts": p.counts()}
 
     def api_project_add(self, body):
-        """Add textures from the library ({textures}): every printed face of their pieces."""
+        """Add textures from the library ({textures}): every printed face of their pieces. Returns the
+        project with added (the new pieces) and keys (all of them)."""
         p = self._project()
         keys = {project.piece_key(f) for f in body.get("textures") or []}
         tex = {f for f in self._files if project.piece_key(f) in keys}
         added = p.add_textures(sorted(tex))
-        return {**self.api_project(), "added": added}
+        return {**self.api_project(), "added": added, "keys": sorted({project.piece_key(f) for f in tex})}
 
     def api_project_refetch(self, body):
         """The textures project parts name that are not found ({keys}, else every part): the folders
         read again (a download may have finished since), then each part still missing one fetched
         again from the LEGO Builder app, a print by its decoration and a sticker by its set's sheet.
         Returns the project with fetched (parts that have every texture now) and errors."""
-        p = self._project()
+        p = self._project(body.get("folder") or "")
         self.reload()
         want = set(body.get("keys") or [])
         lacking = lambda: [it for it in p.items if (not want or it["key"] in want)  # noqa: E731
@@ -1336,13 +1438,20 @@ class App:
                 errors.append(f"{what}: {type(e).__name__}: {e}")
         self.reload()
         still = {it["key"] for it in lacking()}
-        return {**self.api_project(), "fetched": len([it for it in todo if it["key"] not in still]),
+        return {"project": self._project_view(p), "recent": project.recent(), "fetched": len([it for it in todo if it["key"] not in still]),
                 "missing": len(still), "errors": errors}
 
     def api_project_remove(self, body):
-        p = self._project()
+        """Take parts ({keys, folder?}) off a project's list; their files and settings are kept."""
+        p = self._project(body.get("folder") or "")
         p.remove(body.get("keys") or [])
-        return self.api_project()
+        return {"project": self._project_view(p), "recent": project.recent()}
+
+    def api_project_restore(self, body):
+        """Put parts taken off the list back ({keys, folder?}), with their settings."""
+        p = self._project(body.get("folder") or "")
+        p.restore(body.get("keys") or [])
+        return {"project": self._project_view(p), "recent": project.recent()}
 
     # -- LEGO Builder app ----------------------------------------------------
     def api_builder_sets(self, q):
@@ -1428,7 +1537,14 @@ class App:
             d = builder_app.sheet_dict(sh, cat)
             d["have"] = builder_app.sheet_have(sh)
             items.append(d)
-        return {"sku": sku, "available": True, **cat.sets.get(sku, {}), "items": self._with_ldraw(items)}
+        folder = project.find_set(sku)
+        if folder:  # added before: which of its parts are there already
+            have = {it["key"] for it in self._project(folder).items}
+            inside = {e["key"] for e in self._set_listing(sku) if have & set(e["pieces"])}
+            for d in items:
+                d["added"] = d["key"] in inside
+        listed = bool(folder) and any(project._same(folder, f) for f in project.listed())
+        return {"sku": sku, "available": True, "listed": listed, **cat.sets.get(sku, {}), "items": self._with_ldraw(items)}
 
     def api_builder_partsearch(self, q):
         """Designs in the part index by number or name (with a print, plain or either, as the
@@ -1679,6 +1795,7 @@ class App:
         self._recent = {f for f in tex if f in self._dirs}
         self._fit_later(self._recent)
         return {"results": results, "folder": builder_app.root(), "added": added,
+                "keys": list(dict.fromkeys(project.piece_key(f) for f in tex)),
                 "first": self._tex_item(tex[0]) if tex else None, "recent": len(self._recent),
                 "cancelled": bool(job.get("cancelled"))}
 
@@ -1741,6 +1858,7 @@ class App:
         self._recent = {f for f in r["textures"] if f in self._dirs}
         self._fit_later(self._recent)
         return {"results": [r], "folder": ldd.root(), "added": added, "cancelled": False,
+                "keys": list(dict.fromkeys(project.piece_key(f) for f in r["textures"])),
                 "first": self._tex_item(r["textures"][0]) if r["textures"] else None, "recent": len(self._recent)}
 
     def api_photo_straighten(self, body):
@@ -2805,7 +2923,7 @@ class App:
         by_stem: dict = {}
         for it in self.project.items:
             d = self._item_design(it) if it.get("design") else None
-            stem = self._design_stem(d) if d else None
+            stem = self._design_stem(d) if d and not d.startswith("sticker-") else None  # a sticker has no mould
             if stem:
                 by_stem.setdefault(stem, []).append(it)
         from .. import autoparts, bases
@@ -3613,6 +3731,7 @@ def make_handler(app: App):
                 route = {"/api/colors": app.api_colors, "/api/parts": app.api_parts, "/api/siblings": app.api_siblings,
                          "/api/textures": app.api_textures, "/api/groups": app.api_groups,
                          "/api/settings": app.api_settings, "/api/update": app.api_update, "/api/project": app.api_project,
+                         "/api/home": app.api_home,
                          "/api/builder/sets": app.api_builder_sets, "/api/builder/parts": app.api_builder_parts,
                          "/api/builder/booklets": app.api_builder_booklets,
                          "/api/builder/job": app.api_builder_job, "/api/builder/partsearch": app.api_builder_partsearch,
@@ -3658,6 +3777,9 @@ def make_handler(app: App):
                      "/api/project/open": app.api_project_open, "/api/project/close": app.api_project_close,
                      "/api/project/item": app.api_project_item, "/api/project/add": app.api_project_add,
                      "/api/project/remove": app.api_project_remove, "/api/project/refetch": app.api_project_refetch,
+                     "/api/project/restore": app.api_project_restore, "/api/home/singles": app.api_home_singles,
+                     "/api/home/set": app.api_home_set, "/api/home/unlist": app.api_home_unlist,
+                     "/api/home/relist": app.api_home_relist,
                      "/api/builder/ldraw": app.api_builder_ldraw, "/api/builder/model": app.api_builder_model,
                      "/api/rebrickable/key": app.api_rebrickable_key,
                      "/api/rebrickable/disconnect": app.api_rebrickable_disconnect,

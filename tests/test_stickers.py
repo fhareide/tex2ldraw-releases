@@ -635,7 +635,7 @@ def test_a_project_fetches_its_missing_textures_again(tmp_path, monkeypatch):
     app = App.__new__(App)
     app.project, app._dirs = p, {}
     app.reload = lambda: setattr(app, "_dirs", {f: "x" for f in on_disk})
-    app.api_project = lambda _q=None: {}
+    app._project_view = lambda p: {}
     monkeypatch.setattr(builder_app, "import_decoration",
                         lambda deco, overwrite=False: (calls.append(deco), on_disk.add(f"{deco}_0_VME_11218777_3DP_Paint_1.png")))
     sheet = builder_app.StickerSheet("1", "1", "6528983")

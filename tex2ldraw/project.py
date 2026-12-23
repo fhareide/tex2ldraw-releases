@@ -7,6 +7,11 @@ and OBJs stay where they are (the Builder app folder or the textures folder),
 the project only names them. The file is rewritten after every change, through
 a temp file so a crash keeps the old one.
 
+A project is a set (data["set"]: its number, data["listing"]: every printed part it has, fetched or
+not), the single parts (data["kind"] == "singles") or a list of one's own. The app's home page lists
+them all (listed()). Taking a part or a project off its list deletes no file: a removed piece keeps
+its settings in data["removed"], and adding it again brings them back.
+
 A piece's state: "skipped", "todo", "done", "outdated" (its settings changed
 after the export) or "missing" (exported, but the .dat is gone).
 """
@@ -24,6 +29,8 @@ from . import config
 FILE = "tex2ldraw-project.json"
 PARTS = "parts"
 VERSION = 1
+UNFETCHED = "set:"  # before the key of a set's part that has no piece in the project yet
+SINGLES = "Single parts"
 STATUSES = ("todo", "exported", "skipped")
 # the same names as batch.NAME_RE: <decoration>_<index>_VME_<design>_<kind>_<face>_<n>.png
 TEX_RE = re.compile(r"^(\d+)_(\d+)_VME_(\d+)_[^_]+_(.+?)_\d+\.png$", re.I)
@@ -79,7 +86,23 @@ class Project:
         return os.path.join(self.folder, FILE)
 
     @property
+    def kind(self) -> str:
+        """"singles", "set" or "project" (a list of one's own)."""
+        return "singles" if self.data.get("kind") == "singles" else "set" if self.data.get("set") else "project"
+
+    @property
+    def sku(self) -> str:
+        """The set this is, or the one set every part of it is from ("" for none)."""
+        if self.data.get("set") or self.kind == "singles":
+            return self.data.get("set") or ""
+        skus = {it.get("source") or "" for it in self.items}
+        sku = skus.pop() if len(skus) == 1 else ""
+        return "" if sku.startswith("ldd-") else sku
+
+    @property
     def parts_dir(self) -> str:
+        if self.kind == "singles":  # single parts go where Settings says
+            return os.path.abspath(config.get("out_dir"))
         return os.path.join(self.folder, PARTS)
 
     @property
@@ -112,7 +135,7 @@ class Project:
 
     def save(self):
         with self.lock:
-            os.makedirs(self.parts_dir, exist_ok=True)
+            os.makedirs(self.folder if self.kind == "singles" else self.parts_dir, exist_ok=True)
             tmp = self.path + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(self.data, f, indent=1)
@@ -140,6 +163,7 @@ class Project:
         and takes whichever of the four the caller knows. None of them is ever typed by hand:
         they are looked up at import, so importing a piece again is how one imported before the
         lookup improved picks the better answer up. A caller with nothing to say leaves them be.
+        A piece taken off the list before comes back with its settings, and counts as new.
         save=False leaves writing the file to the caller (one write for a whole set)."""
         info = info or {}
         groups: dict = {}
@@ -149,6 +173,10 @@ class Project:
         with self.lock:
             have = {it["key"]: it for it in self.items}
             for key, tex in groups.items():
+                if key not in have and key in self.data.get("removed", {}):
+                    have[key] = self.data["removed"].pop(key)
+                    self.items.append(have[key])
+                    added.append(key)
                 if key in have:
                     have[key]["textures"] = sorted(set(have[key]["textures"]) | set(tex))
                     for f in ("element", "name", "color", "part"):
@@ -195,13 +223,49 @@ class Project:
             return it
 
     def remove(self, keys) -> None:
+        """Take parts off the list; no file goes. A piece is kept aside with its settings, for restore()
+        and for when it is added again; a set's part not fetched yet ("set:...") is only hidden."""
         keys = set(keys)
         with self.lock:
+            aside = self.data.setdefault("removed", {})
+            aside.update({it["key"]: it for it in self.items if it["key"] in keys})
+            self.data["unlisted"] = sorted(set(self.data.get("unlisted", [])) | {k for k in keys if k.startswith(UNFETCHED)})
             self.data["items"] = [it for it in self.items if it["key"] not in keys]
             asm = self.assembly
             for slot in [s for s, v in asm.items() if v.get("key") in keys]:
                 del asm[slot]
             self.save()
+
+    def restore(self, keys) -> list[str]:
+        """Put removed parts back on the list as they were; the keys that were there to put back."""
+        with self.lock:
+            aside = self.data.get("removed", {})
+            back = [k for k in keys if k in aside or k in self.data.get("unlisted", [])]
+            self.data["items"] += [aside.pop(k) for k in back if k in aside]
+            self.data["items"].sort(key=lambda it: it.get("added") or "")
+            self.data["unlisted"] = [k for k in self.data.get("unlisted", []) if k not in back]
+            self.save()
+            return back
+
+    # -- a set's printed parts -----------------------------------------------
+    def set_listing(self, sku: str, listing: list[dict]) -> None:
+        """This is the set sku, with these printed parts: {key (the Builder app element's), pieces
+        (the keys its textures make), element, name, color, part}."""
+        with self.lock:
+            self.data["set"], self.data["listing"] = sku, listing
+            self.save()
+
+    def unfetched(self) -> list[dict]:
+        """The set's printed parts with no piece here yet, those taken off the list left out."""
+        with self.lock:
+            have = {it["key"] for it in self.items} | set(self.data.get("removed", {}))
+            hidden, out = set(self.data.get("unlisted", [])), []
+            for e in self.data.get("listing", []):
+                if have & set(e["pieces"]) or UNFETCHED + e["key"] in hidden:
+                    continue
+                have |= set(e["pieces"])  # the same print on another colour of the part is one piece
+                out.append(e)
+            return out
 
     # -- the minifig shown in the 3D view ------------------------------------
     @property
@@ -275,5 +339,92 @@ def remember(folder: str | None):
     d = _recent_data()
     d["last"] = folder
     if folder:
+        _list(d, folder)
         d["recent"] = [folder] + [p for p in d.get("recent", []) if os.path.normcase(p) != os.path.normcase(folder)][:9]
     _write_recent(d)
+
+
+# -- the projects on the home page ----------------------------------------------
+# projects.json: "list" the folders shown, "off" those taken off it, "singles" the single parts' one.
+def _same(a: str, b: str) -> bool:
+    return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
+
+
+def _list(d: dict, folder: str, at: int = 0) -> None:
+    d.setdefault("list", list(d.get("recent", [])))
+    if d.get("singles") and _same(folder, d["singles"]):
+        return
+    d["off"] = [p for p in d.get("off", []) if not _same(p, folder)]
+    if not any(_same(p, folder) for p in d["list"]):
+        d["list"].insert(max(0, at), folder)
+
+
+def listed() -> list[str]:
+    """The project folders on the home page, newest first (only those still there). The first time
+    they are the ones opened lately."""
+    d = _recent_data()
+    return [p for p in d.get("list", d.get("recent", [])) if os.path.isfile(os.path.join(p, FILE))]
+
+
+def unlist(folder: str) -> int:
+    """Take a project off the home page, its folder left as it is; the place it had."""
+    d = _recent_data()
+    d.setdefault("list", list(d.get("recent", [])))
+    at = next((i for i, p in enumerate(d["list"]) if _same(p, folder)), 0)
+    d["list"] = [p for p in d["list"] if not _same(p, folder)]
+    d["recent"] = [p for p in d.get("recent", []) if not _same(p, folder)]
+    d["off"] = [folder] + [p for p in d.get("off", []) if not _same(p, folder)]
+    if d.get("last") and _same(d["last"], folder):
+        d["last"] = None
+    _write_recent(d)
+    return at
+
+
+def relist(folder: str, at: int = 0) -> None:
+    d = _recent_data()
+    _list(d, folder, at)
+    _write_recent(d)
+
+
+def find_set(sku: str) -> str | None:
+    """The folder of the set's project, also when it was taken off the home page: the one made for
+    the set, else one from before that is named after it and has only its parts."""
+    d, named = _recent_data(), None
+    for folder in listed() + [p for p in d.get("off", []) if os.path.isfile(os.path.join(p, FILE))]:
+        try:
+            p = Project.open(folder)
+        except (OSError, ValueError):
+            continue
+        if p.data.get("set") == sku:
+            return p.folder
+        if not named and p.kind == "project" and p.sku == sku and re.match(rf"{re.escape(sku)}\b", p.name):
+            named = p.folder
+    return named
+
+
+def free_folder(parent: str, name: str) -> str:
+    """parent/name, numbered when something else is there."""
+    base = path = os.path.join(parent, folder_name(name))
+    n = 2
+    while os.path.exists(path):
+        path, n = f"{base} {n}", n + 1
+    return path
+
+
+def singles(create: bool = False) -> Project | None:
+    """The project the single parts are kept in; made at the first one."""
+    d = _recent_data()
+    folder = d.get("singles")
+    if folder and os.path.isfile(os.path.join(folder, FILE)):
+        return Project.open(folder)
+    if not create:
+        return None
+    folder = os.path.join(config.projects_dir(), SINGLES)
+    if not os.path.isfile(os.path.join(folder, FILE)):
+        p = Project(folder, {"version": VERSION, "name": SINGLES, "kind": "singles", "created": _now(),
+                             "sources": [], "items": []})
+        p.save()
+    p = Project.open(folder)
+    d["singles"] = p.folder
+    _write_recent(d)
+    return p
