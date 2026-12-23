@@ -434,6 +434,27 @@ def test_faint_rim_and_padding_leave_no_part_colour_frame(tmp_path):
         assert res.codes_used == [15], placed
 
 
+def test_an_outline_near_the_edge_is_not_filled_out_to_it():
+    """The outline of 87079pr0156 (issue #87) comes to a point, and curves away, within a pixel or two
+    of the texture's edge. It is no print running off it, whose rim is as faint all along."""
+    from tex2ldraw.pipeline import _solid_edges
+    big = Image.new("L", (960, 960))
+    d = ImageDraw.Draw(big)
+    d.polygon([(480, 4), (900, 300), (900, 700), (60, 700), (60, 300)], fill=255)  # a point at the top
+    d.rectangle((300, 600, 660, 959), fill=255)  # and a stretch that runs off the bottom
+    alpha = np.array(big.resize((120, 120), Image.BOX))
+    alpha[-1] = alpha[-1] // 3  # whose rim is faint
+    rgb = np.zeros((120, 120, 3), np.uint8)
+    _, got = _solid_edges(rgb, alpha, (1, 1, 1, 1))
+    assert (got[0] >= 128).sum() <= 2 and (got[1] >= 128).sum() <= (alpha[1] >= 128).sum() + 1
+    assert (got[-1] >= 128).sum() == (alpha[-3] >= 128).sum() > 40
+    # a print over the whole texture keeps its corners, though they are faint both ways
+    full = np.full((60, 60), 255, np.uint8)
+    for side in (full[0], full[-1], full[:, 0], full[:, -1]):
+        side[:] = side // 3
+    assert (_solid_edges(np.zeros((60, 60, 3), np.uint8), full, (1, 1, 1, 1))[1] == 255).all()
+
+
 def _edges(lines):
     from collections import Counter
     e = Counter()

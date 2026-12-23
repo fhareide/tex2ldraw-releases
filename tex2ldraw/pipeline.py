@@ -131,10 +131,16 @@ def place_pattern(rgb: np.ndarray, alpha: np.ndarray, offset_x: float, offset_y:
     return rgb, alpha
 
 
+RIM_LEAST = 0.8  # of a side's rim strength: a pixel fainter than this is the print's own outline ending
+RIM_NOISE = 0.08  # ... with this much to spare, as a very faint rim varies by about as much as it is
+
+
 def _solid_edges(rgb: np.ndarray, alpha: np.ndarray, pad, fringe: int = 2) -> tuple[np.ndarray, np.ndarray]:
     """On each side that gets padded, the anti-aliased rim (up to `fringe` px fainter than the
     first mostly opaque pixel) takes that pixel's colour, so a print that runs to the texture
-    edge carries on into the padding instead of stopping at a transparent rim."""
+    edge carries on into the padding instead of stopping at a transparent rim. The rim is as faint
+    all along a side; an outline that only comes near the edge, a corner or a curve, fades more
+    than that and stays as drawn (issue #87: black feet on the corners of 87079pr0156)."""
     rgb, alpha = rgb.copy(), alpha.copy()
     for side, n in zip("ltrb", pad):
         if not n:
@@ -142,9 +148,15 @@ def _solid_edges(rgb: np.ndarray, alpha: np.ndarray, pad, fringe: int = 2) -> tu
         # View the side as rows 0, 1, 2 ... going inwards.
         a, c = {"l": (alpha.T, rgb.transpose(1, 0, 2)), "t": (alpha, rgb),
                 "r": (alpha.T[::-1], rgb.transpose(1, 0, 2)[::-1]), "b": (alpha[::-1], rgb[::-1])}[side]
-        solid = a[fringe] >= 128
-        for i in range(fringe):
-            m = solid & (a[i] < a[fringe])
+        solid, full = a[fringe] >= 128, a[fringe] >= 250
+        near = a[:fringe] / np.maximum(a[fringe], 1.0)  # each row's strength, of the solid pixel's
+        rim = np.percentile(near[:, full], 90, axis=1) if full.any() else np.zeros(fringe)
+        runs_on = solid.copy()
+        for i in reversed(range(fringe)):  # outwards: what stops at one row does not start again
+            runs_on &= near[i] >= min(RIM_LEAST * rim[i], rim[i] - RIM_NOISE)
+            for end, beside in ((np.s_[:fringe], fringe), (np.s_[-fringe:], -fringe - 1)):
+                runs_on[end] |= solid[end] & runs_on[beside]  # a corner is faint both ways: as the pixel beside it
+            m = runs_on & (a[i] < a[fringe])
             a[i][m] = a[fringe][m]
             c[i][m] = c[fringe][m]
     return rgb, alpha

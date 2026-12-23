@@ -12,6 +12,7 @@ downloading the app.
 - Fixed: a print made for an older mesh of its part landed in the wrong places when LEGO's part index doesn't say which mesh it is for, as the dirt stains on the Stormtrooper helmet 42861 ([#67](https://github.com/fhareide/tex2ldraw/issues/67)). The app now looks at how the print lies on the mesh. **Change fit…** still lets you pick another.
 - Fixed: the **Rebrickable** button opened a search for a number that doesn't exist on parts whose textures have another number than the part.
 - Fixed: Review drew the print of a torso with arms and hands in the wrong place, as the front of 76382pgw on the neck ([#70](https://github.com/fhareide/tex2ldraw/issues/70)). LEGO's torso was lined up with the middle of the whole part, hands and all.
+- Fixed: small extra bits of colour where an outline comes close to the edge of its texture, as the black feet on the corners of the tile 87079pr0156 ([#87](https://github.com/fhareide/tex2ldraw/issues/87)).
 
 ## 0.35.0
 
