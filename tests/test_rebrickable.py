@@ -38,7 +38,7 @@ def rb(tmp_path, monkeypatch):
 def test_batch_lookup_reads_ldraw_ids_and_caches(rb):
     assert rb.prefetch(["11003626", "11003814"]) == 2
     assert len(rb.calls) == 1 and "part_nums=3626%2C3814" in rb.calls[0]
-    assert rb.info("11003626") == {"part_num": "3626", "name": "Minifig Head", "ldraw": ["3626c"],
+    assert rb.info("11003626") == {"part_num": "3626", "name": "Minifig Head", "ldraw": ["3626c"], "bricklink": [],
                                    "t": pytest.approx(time.time(), abs=60)}
     assert rb.info("11003814") is None  # a batch miss, not looked up by LEGO id yet
     rb.prefetch(["11003626"])
@@ -147,6 +147,47 @@ def test_library_part_prefers_rebrickable_then_keywords(rb, monkeypatch):
     assert rb.library_part("973pr1") == "973p01"  # not on Rebrickable: the library's own keyword line
     assert rb.library_part("6141") == "6141"  # its own file beats another part's keyword line
     assert rb.library_part("3005") is None
+
+
+def test_a_print_is_found_by_its_bricklink_number(rb, tmp_path, monkeypatch):
+    """LDraw's part of the same BrickLink number: the print itself when the file credits no
+    Rebrickable number, only pointed out when it credits another one (#82)."""
+    from tex2ldraw import builder_app, config, ldraw_lib
+    from tex2ldraw.ui.server import App
+    (tmp_path / "ldraw" / "parts").mkdir(parents=True)
+    for name, title, words in (("27152p01", "Animal Lobster with Eyes Pattern", "BrickLink 27152pb01, Rebrickable 27152pr0001"),
+                               ("18905p03", "Crocodile Head with Yellow Eye Pattern", "Bricklink 18905pb03, set 60302"),
+                               ("3010p99", "~Moved to 3010p98", "BrickLink 3010pb99"),
+                               ("3010c01", "Brick with Something", "BrickLink 3010")):
+        (tmp_path / "ldraw" / "parts" / f"{name}.dat").write_text(
+            f"0 {title}\n0 Name: {name}.dat\n\n0 !KEYWORDS {words}\n\n4 16 0 0 0 1 0 0 1 0 1 0 0 1\n", encoding="utf-8")
+    monkeypatch.setattr(config, "ldraw_dir", lambda: str(tmp_path / "ldraw"))
+    numbers = {"27152pr0001": "27152pb01", "27152pr0002": "27152pb01", "18905pr0003": "18905pb03", "3010pr99": "3010pb99",
+               "3010": "3010", "973pr1": "973pb1"}
+    monkeypatch.setattr(rb, "_request", lambda path, params: {"results": [
+        {"part_num": p, "name": p, "external_ids": {"BrickLink": [b]}} for p, b in numbers.items()]})
+    rb.prefetch(numbers)
+    assert {p: rb.library_part(p) for p in numbers} == {
+        "27152pr0001": "27152p01", "27152pr0002": None, "18905pr0003": "18905p03", "3010pr99": None, "3010": None, "973pr1": None}
+    near = {"ldraw": "27152p01", "bricklink": "27152pb01", "rebrickable": "27152pr0001"}
+    assert {p: n for p in numbers if (n := rb.near_part(p))} == {"27152pr0002": near}
+    monkeypatch.setattr(builder_app, "ldraw_parts", lambda: {"27152pr0002": "", "27152pr0001": "27152p01"})
+    monkeypatch.setattr(builder_app, "remember_ldraw", lambda found: None)
+    assert App.api_builder_ldraw({"parts": ["27152pr0001", "27152pr0002"]}) == {
+        "27152pr0001": "27152p01", "27152pr0002": "", "near": {"27152pr0002": near}}
+    assert App._with_ldraw([{"part": "27152pr0002"}, {"part": "27152pr0001"}]) == [
+        {"part": "27152pr0002", "ldraw": "", "near": near}, {"part": "27152pr0001", "ldraw": "27152p01"}]
+
+
+def test_a_part_kept_without_its_bricklink_numbers_is_asked_about_again(rb):
+    rb.prefetch(["3626", "3814"])
+    n = len(rb.calls)
+    del rb._parts["3626"]["bricklink"]  # as an older version kept it
+    rb.prefetch(["3626"])
+    assert len(rb.calls) == n  # LDraw has it: nothing to look for
+    rb._parts["3626"]["ldraw"] = []
+    rb.prefetch(["3626"])
+    assert len(rb.calls) == n + 1 and rb.info("3626")["bricklink"] == []
 
 
 def test_snapshot_answers_when_not_connected(tmp_path, monkeypatch):

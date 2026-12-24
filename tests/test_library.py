@@ -93,7 +93,7 @@ def test_unofficial_zip_setting(tmp_path, settings):
     assert len(flat.tris) == 1 and flat.tri_colors.tolist() == [4]
     # the official file wins over the unofficial one of the same name
     assert ldraw_lib.find_file("3001.dat") == os.path.join(lib, "parts", "3001.dat")
-    names = {n for n, _t, _rb in ldraw_lib._part_index(lib)}
+    names = {n for n, *_ in ldraw_lib._part_index(lib)}
     assert {"3001", "99999"} <= names
     assert ldraw_lib.search_parts("unofficial") == [("99999", "Brick 1 x 1 Unofficial")]
     check = config.check()

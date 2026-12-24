@@ -116,6 +116,7 @@ def library(tmp_path, monkeypatch):
         ldraw_lib._read_index.cache_clear()
         ldraw_lib._source_index.cache_clear()
         ldraw_lib._by_rebrickable.cache_clear()
+        ldraw_lib._by_bricklink.cache_clear()
         return str(lib)
     return write
 

@@ -214,13 +214,16 @@ def _save() -> None:
 def _fresh(e: dict | None) -> bool:
     if not e:
         return False
+    if e.get("part_num") and not e.get("ldraw") and "bricklink" not in e:
+        return False  # kept by a version that didn't ask for the BrickLink numbers yet
     return time.time() - e.get("t", 0) < (HIT_MAX_AGE if e.get("part_num") else MISS_MAX_AGE)
 
 
 def _entry(r: dict) -> dict:
     ext = r.get("external_ids") or {}
     return {"part_num": r.get("part_num"), "name": r.get("name") or "",
-            "ldraw": [str(x) for x in ext.get("LDraw") or []], "t": time.time()}
+            "ldraw": [str(x) for x in ext.get("LDraw") or []],
+            "bricklink": [str(x) for x in ext.get("BrickLink") or []], "t": time.time()}
 
 
 def _number(design: str) -> str:
@@ -277,16 +280,33 @@ def library_part(part_num: str, lib: str | None = None) -> str | None:
     Connected: the LDraw ids Rebrickable lists for the part (from the cache, so prefetch
     first) that the library has. Otherwise, or when Rebrickable lists none, a part file of
     the same name (most plain moulds), then a part whose own header credits the number
-    ("0 !KEYWORDS Rebrickable 973pr1234"). The same-name file comes first because other
+    ("0 !KEYWORDS Rebrickable 973pr1234"), or its BrickLink number when it credits no
+    Rebrickable one (see near_part for when it credits another). The same-name file comes first because other
     parts credit plain numbers too (15570.dat names 6141, which LDraw has as 6141.dat).
     """
-    from .ldraw_lib import find_file, part_for
+    from .ldraw_lib import find_file, part_for, part_for_bricklink
     for p in (info(part_num) or {}).get("ldraw", []):
         if find_file(p + ".dat", lib):
             return p
     if re.fullmatch(r"[\w.-]+", part_num or "") and find_file(part_num + ".dat", lib):
         return part_num
-    return part_for(part_num, lib)
+    if own := part_for(part_num, lib):
+        return own
+    for b in (info(part_num) or {}).get("bricklink", []):
+        if (hit := part_for_bricklink(b, lib)) and not hit[1]:
+            return hit[0]
+    return None
+
+
+def near_part(part_num: str, lib: str | None = None) -> dict | None:
+    """For a print library_part has nothing for: the library's part of the same BrickLink number
+    that credits another Rebrickable print, {"ldraw", "bricklink", "rebrickable"}, else None. The
+    lobster 27152pr0002 is BrickLink's 27152pb01, and so is 27152p01.dat, made for 27152pr0001 (#82)."""
+    from .ldraw_lib import part_for_bricklink
+    for b in (info(part_num) or {}).get("bricklink", []):
+        if (hit := part_for_bricklink(b, lib)) and hit[1] and hit[1].lower() != part_num.lower():
+            return {"ldraw": hit[0], "bricklink": b, "rebrickable": hit[1]}
+    return None
 
 
 def prefetch(designs, fresh: bool = False) -> int:

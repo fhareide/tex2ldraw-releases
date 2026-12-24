@@ -158,6 +158,8 @@ class App:
         for d in items:
             if d.get("part") in known:
                 d["ldraw"] = known[d["part"]]
+                if not d["ldraw"] and (near := rebrickable.near_part(d["part"])):
+                    d["near"] = near
         return items
 
     def reload(self):
@@ -1249,10 +1251,7 @@ class App:
         d["textures"] = [self._tex_item(f) for f in it["textures"] if f in self._dirs]
         d["missing_textures"] = [f for f in it["textures"] if f not in self._dirs]
         # the LDraw part the library has for it ("" none), when known: the page asks for the rest
-        known = builder_app.ldraw_parts()
-        if it.get("part") in known:
-            d["ldraw"] = known[it["part"]]
-        return d
+        return self._with_ldraw([d])[0]
 
     def _project_view(self, p: project.Project) -> dict:
         with p.lock:
@@ -1668,7 +1667,8 @@ class App:
         """{part: LDraw part or ""} for the Builder list, asked for after it shows: Rebrickable's
         LDraw ids when connected (one request per 100 parts, then cached), else the shipped
         snapshot, a same-name file and the library's own Rebrickable keywords. {"fresh": true}
-        (a set opened) asks Rebrickable about every part again and works each one out anew."""
+        (a set opened) asks Rebrickable about every part again and works each one out anew.
+        "near" in the answer: {part: rebrickable.near_part} for those LDraw may have under another number."""
         parts = sorted({str(p) for p in body.get("parts") or [] if p})
         fresh = bool(body.get("fresh"))
         known = {} if fresh else builder_app.ldraw_parts()
@@ -1679,7 +1679,8 @@ class App:
             print(f"Rebrickable lookup failed: {e}")
         found = {p: rebrickable.library_part(p) or "" for p in todo}
         builder_app.remember_ldraw(found)
-        return {p: known.get(p, found.get(p, "")) for p in parts}
+        out = {p: known.get(p, found.get(p, "")) for p in parts}
+        return {**out, "near": {p: n for p in parts if not out[p] and (n := rebrickable.near_part(p))}}
 
     def _have_element(self, e) -> bool:
         """Every mould's OBJ and every decoration texture of the element is already on disk."""

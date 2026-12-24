@@ -16,6 +16,7 @@ downloading the app.
 - Fixed: small extra bits of colour where an outline comes close to the edge of its texture, as the black feet on the corners of the tile 87079pr0156 ([#87](https://github.com/fhareide/tex2ldraw/issues/87)).
 - Fixed: prints on the 2 x 2 tile with a rounded end, 5520, came out a quarter turn off, as LEGO's model of it faces another way than LDraw's ([#83](https://github.com/fhareide/tex2ldraw/issues/83)). Open the print again and leave out any turning you did by hand. Parts are lined up again the first time you open them, which can take a moment.
 - **Mirror ⇠** and **Mirror ⇢** in Vectors copy to the other side of the part: select one eye, and the other becomes its mirror image, or is made where there is none ([#72](https://github.com/fhareide/tex2ldraw/issues/72)). Before, one eye on its own was mirrored in itself; Shift-click still does that.
+- A print LDraw may already have under another number is pointed out, with a dashed mark such as **LDraw 27152p01?**, as the lobster 27152pr0002 ([#82](https://github.com/fhareide/tex2ldraw/issues/82)). LDraw's file has the same BrickLink number, but was made for another Rebrickable print, so compare the two before you make it. A file that names only the BrickLink number now counts as in LDraw. This needs a Rebrickable key.
 
 ## 0.35.0
 

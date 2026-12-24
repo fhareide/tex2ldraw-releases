@@ -91,6 +91,7 @@ label.row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
 .pcell .nm { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.25; margin-top: 3px; }
 .pcell .ok { position: absolute; right: 3px; bottom: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--ok); color: var(--panel); font-size: 11px; line-height: 16px; font-weight: 700; }
 .pcell .warn { position: absolute; left: 3px; bottom: 3px; width: 16px; height: 16px; border-radius: 50%; background: #e0a100; color: #1b1b1b; font-size: 11px; line-height: 16px; font-weight: 700; }
+.pcell .im .near { position: absolute; left: 3px; top: 3px; max-width: calc(100% - 6px); overflow: hidden; text-overflow: ellipsis; padding: 0 5px; border-radius: 999px; font-size: 9px; line-height: 14px; }
 .pcell.sel { border-color: var(--accent); background: var(--accent-weak); }
 .pcell .dots { position: absolute; right: 4px; top: 4px; opacity: 0; background: var(--panel); }
 .pcell:hover .dots, .pcell.sel .dots, .pcell .dots:focus-visible, .pcell .dots.on { opacity: 1; }
@@ -428,7 +429,8 @@ dialog .ft { padding: 12px 18px; border-top: 1px solid var(--line); display: fle
 #bParts .badge { display: inline-block; font-size: 10px; font-weight: 600; line-height: 1.5; padding: 0 6px; border-radius: 999px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; vertical-align: middle; }
 #bParts .badge.lib { background: var(--ok); color: var(--panel); }
-#bParts .card .pic .lib { position: absolute; left: 4px; bottom: 4px; max-width: calc(100% - 8px); box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+.badge.near { background: var(--panel); color: var(--text); border: 1px dashed var(--ok); font-weight: 600; white-space: nowrap; }
+#bParts .card .pic :is(.lib, .near) { position: absolute; left: 4px; bottom: 4px; max-width: calc(100% - 8px); box-shadow: 0 1px 3px rgba(0,0,0,.35); }
 #bParts .card.inlib { border-color: var(--ok); }
 #bParts .blist .badges .badge { margin-right: 6px; }
 #bSets .inlib { color: var(--ok); }
@@ -1711,6 +1713,9 @@ function listControls() {
   document.querySelectorAll(".pic [data-p]").forEach((b) => b.classList.toggle("on", b.dataset.p === thumbMode));
 }
 const ldrawBadge = (part) => `<span class="badge lib" title="Your LDraw library already has this part: ${esc(part)}.dat">✓ LDraw ${esc(part)}</span>`;
+// A print LDraw may have after all: a part of the same BrickLink number, made for another Rebrickable print ({ldraw, bricklink, rebrickable}).
+const nearTip = (n) => `LDraw may have this print already: ${n.ldraw}.dat has the same BrickLink number, ${n.bricklink}, but was made for Rebrickable's ${n.rebrickable}. Compare the two before you make it`;
+const nearBadge = (n, text = `LDraw ${n.ldraw}?`) => `<span class="badge near" title="${esc(nearTip(n))}">${esc(text)}</span>`;
 // The element's picture when there is one (and Part is chosen), else the texture.
 const thumbSrc = (tex, element) => thumbMode === "part" && element ? `/api/builder/img?element=${encodeURIComponent(element)}`
                                                                    : `/img/${encodeURIComponent(tex)}`;
@@ -9130,6 +9135,7 @@ function partSources(e) {
   if (el) out.push(["Brickset", `element ${el}`, `https://brickset.com/parts/${q(el)}`]);
   if (el) out.push(["LEGO Pick a Brick", `element ${el}`, `https://www.lego.com/pick-and-build/pick-a-brick?query=${q(el)}`]);
   if (e.ldraw) out.push(["LDraw Parts Tracker", `${e.ldraw}.dat`, `https://library.ldraw.org/parts/list?tableSearch=${q(e.ldraw)}`]);
+  else if (e.near) out.push(["LDraw Parts Tracker", `${e.near.ldraw}.dat`, `https://library.ldraw.org/parts/list?tableSearch=${q(e.near.ldraw)}`]);
   // not in the library: the design, which finds the plain mould and unofficial prints of it
   else if (design || part) out.push(["LDraw Parts Tracker", `search ${design || part}`, `https://library.ldraw.org/parts/list?tableSearch=${q(design || part)}`]);
   return out;
@@ -9141,7 +9147,7 @@ function builderCtx(ev) {
   const m = $("bCtx"), src = partSources(e);
   const ids = [["element id", e.element], ["design id", e.design], ["RB part id", e.part], ["LDraw part", e.ldraw && e.ldraw + ".dat"]]
     .filter(([, v], i, a) => v && /^[\w.-]+$/.test(v) && a.findIndex(([, w]) => w === v) === i);
-  m.innerHTML = `<div class="lbl">${esc(e.ldraw ? `In your LDraw library as ${e.ldraw}.dat` : e.ldraw === "" ? "Not in your LDraw library" : "Open on")}</div>`
+  m.innerHTML = `<div class="lbl">${esc(e.ldraw ? `In your LDraw library as ${e.ldraw}.dat` : e.near ? `LDraw may have it as ${e.near.ldraw}.dat` : e.ldraw === "" ? "Not in your LDraw library" : "Open on")}</div>`
     + src.map(([site, what, url]) => `<button type="button" data-url="${esc(url)}" title="${esc(url)}">${esc(site)}<span class="sub">${esc(what)}</span></button>`).join("")
     + (ids.length ? '<div class="sep"></div>' + ids.map(([k, v]) => `<button type="button" data-copy="${esc(v)}">Copy ${esc(k)}<span class="sub">${esc(v)}</span></button>`).join("") : "");
   m.classList.add("on");
@@ -9175,8 +9181,8 @@ async function builderLdraw(fresh = false) {
     const found = await api("/api/builder/ldraw", fresh ? { parts, fresh: true } : { parts });
     if (B.view !== view) return;
     B.ldrawPending = false;
-    const changed = B.items.filter((e) => ask(e) && (!fresh || fresh(e)) && (e.ldraw === undefined || e.part && e.ldraw !== (found[e.part] || "")));
-    for (const e of changed) e.ldraw = found[e.part] || "";
+    const changed = B.items.filter((e) => ask(e) && (!fresh || fresh(e)) && (e.ldraw === undefined || e.part && (e.ldraw !== (found[e.part] || "") || (e.near || {}).ldraw !== (found.near[e.part] || {}).ldraw)));
+    for (const e of changed) { e.ldraw = found[e.part] || ""; e.near = found.near[e.part]; }
     if (!changed.length) return;
     if (B.filter.ldraw !== "all") { builderTable(); return; }  // the rows to show depend on the answer
     for (const e of changed) {
@@ -9188,15 +9194,15 @@ async function builderLdraw(fresh = false) {
 // What is done already, as a pill: In LDraw (the library has the element's part). Whether a part
 // was fetched or its textures are on disk is not shown: Fetch links what is there instead of downloading it.
 function builderBadges(e) {
-  return (e.added ? '<span class="badge in">Added</span>' : "") + (e.ldraw ? `<span class="badge lib" title="Your LDraw library already has this part: ${esc(e.ldraw)}.dat">✓ LDraw ${esc(e.ldraw)}</span>` : "");
+  return (e.added ? '<span class="badge in">Added</span>' : "") + (e.ldraw ? ldrawBadge(e.ldraw) : e.near ? nearBadge(e.near) : "");
 }
 // An answer that came after the list showed: mark the item in place (keeps the scroll position and ticks).
 function ldrawMark(item, e) {
   item.classList.toggle("inlib", !!e.ldraw);
   const at = item.querySelector(".badges");
-  at?.querySelector(".lib")?.remove();  // an answer that changed: the new one, or none
-  if (at && e.ldraw) at.insertAdjacentHTML(at.classList.contains("pic") ? "beforeend" : "afterbegin",
-    `<span class="badge lib" title="Your LDraw library already has this part: ${esc(e.ldraw)}.dat">✓ LDraw ${esc(e.ldraw)}</span>`);
+  at?.querySelector(".lib, .near")?.remove();  // an answer that changed: the new one, or none
+  if (at && (e.ldraw || e.near)) at.insertAdjacentHTML(at.classList.contains("pic") ? "beforeend" : "afterbegin",
+    e.ldraw ? ldrawBadge(e.ldraw) : nearBadge(e.near));
 }
 // Filters over the set's list: each shows everything, only what has it, or hides it.
 const BFILTERS = [
@@ -9254,7 +9260,7 @@ function builderTable() {
     const tip = esc([e.name,
       e.rb && "Rebrickable lists this print, but no set the index has read uses it: it can't be fetched from the Builder app",
       e.tex && "In your texture folders, but in no set the index has read",
-      e.ldraw && `Your LDraw library already has this element's part as ${e.ldraw}.dat`].filter(Boolean).join(". "));
+      e.ldraw ? `Your LDraw library already has this element's part as ${e.ldraw}.dat` : e.near && nearTip(e.near)].filter(Boolean).join(". "));
     const box = e.rb || e.tex ? "" : `<input type="checkbox" data-key="${esc(e.key)}" ${B.sel.has(e.key) ? "checked" : ""}>`;
     const pic = e.element ? thumb("element", e.element) : e.files ? `<img loading="lazy" alt="" src="/img/${encodeURIComponent(e.files[0])}">` : "<span class=\"nopic\"></span>";
     const where = parts ? (e.nsets ? `<span title="${esc(e.sets.join(", "))}">${e.nsets === 1 ? `set ${esc(e.sets[0])}` : `${e.nsets} sets`}</span>` : "")
@@ -9679,11 +9685,11 @@ function partCell(it, folder, { name = true, menu = true } = {}) {
   const g = groupOf(it), sel = it.key === S.pkey && P.data && P.data.folder === folder;
   const lacks = (it.missing_textures || []).length;
   const tip = [itName(it), it.color, it.element && `element ${it.element}`, it.decoration && `decoration ${it.decoration}`,
-    it.fetch ? "Not fetched yet: click to fetch and open it" : "", it.ldraw ? `In LDraw as ${it.ldraw}.dat` : "",
+    it.fetch ? "Not fetched yet: click to fetch and open it" : "", it.ldraw ? `In LDraw as ${it.ldraw}.dat` : it.near ? nearTip(it.near) : "",
     it.state === "outdated" ? "Changed since it was saved: save again" : it.state === "missing" ? "It was saved, but the .dat file is gone" : "",
     lacks ? "Textures missing: click to download them again" : ""].filter(Boolean).join("\n");
   return `<div class="pcell${sel ? " sel" : ""}${it.fetch ? " fetch" : ""}" role="button" tabindex="0" data-key="${esc(it.key)}" data-folder="${esc(folder)}" title="${esc(tip)}">
-    <span class="im">${partImg(it)}${g === "saved" && it.state === "done" ? '<span class="ok">✓</span>' : ""}${lacks || ["outdated", "missing"].includes(it.state) ? '<span class="warn">!</span>' : ""}</span>
+    <span class="im">${partImg(it)}${g === "saved" && it.state === "done" ? '<span class="ok">✓</span>' : ""}${lacks || ["outdated", "missing"].includes(it.state) ? '<span class="warn">!</span>' : ""}${it.near && it.state === "todo" ? nearBadge(it.near, "LDraw?") : ""}</span>
     ${name ? `<span class="nm">${esc(itName(it))}</span>` : ""}${menu ? '<button type="button" class="dots" data-menu="part" aria-label="More">⋯</button>' : ""}</div>`;
 }
 const STATE = { todo: "To do", done: "Saved", outdated: "Changed", missing: "File missing", skipped: "Skipped" };
@@ -9694,7 +9700,7 @@ function partRow(it, folder, where = "") {
   return `<div class="pitem ${it.state}${sel ? " sel" : ""}" role="button" tabindex="0" data-key="${esc(it.key)}" data-folder="${esc(folder)}">${partImg(it) || "<span></span>"}
     <div style="min-width:0"><div class="nm" title="${esc(itName(it))}">${esc(itName(it))}</div><div class="sub" title="${esc(sub)}">${esc(sub)}</div>
       ${lacks ? '<div class="sub" style="color:var(--bad)">Textures missing: click to download them again</div>' : ""}</div>
-    <div class="side">${groupOf(it) === "ldraw" ? ldrawBadge(it.ldraw) : `<span class="badge ${it.state}">${it.fetch ? "Not fetched" : STATE[it.state]}</span>`}
+    <div class="side">${groupOf(it) === "ldraw" ? ldrawBadge(it.ldraw) : it.near && it.state === "todo" ? nearBadge(it.near) : `<span class="badge ${it.state}">${it.fetch ? "Not fetched" : STATE[it.state]}</span>`}
       ${where ? "" : '<button type="button" class="dots" data-menu="part" aria-label="More">⋯</button>'}</div></div>`;
 }
 const sayMissing = (n) => !n.total ? "no parts yet" : n.missing ? `${n.missing} missing` : "complete";
@@ -9772,8 +9778,8 @@ async function panelLdraw() {
   try { found = await api("/api/builder/ldraw", { parts }); } catch (e) {}  // no marks then
   P.ldrawPending = false;
   if (!found) return;
-  for (const it of lists()) if (it.ldraw === undefined && it.part in found) it.ldraw = found[it.part];
-  if (parts.some((x) => found[x])) renderProject();
+  for (const it of lists()) if (it.ldraw === undefined && it.part in found) { it.ldraw = found[it.part]; it.near = found.near[it.part]; }
+  if (parts.some((x) => found[x] || found.near[x])) renderProject();
 }
 // Clicks (and Enter) in the panel
 function panelClick(e) {

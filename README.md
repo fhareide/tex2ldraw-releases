@@ -215,6 +215,8 @@ list) asks for:
   first use go to the LDraw parts Rebrickable lists for the design (its
   `external_ids`) rather than a guessed `a`/`b`/`c` suffix. The Builder app list
   marks the elements your LDraw library already has ("in LDraw: 973p01.dat").
+  A dashed "LDraw 27152p01?" is a part of the same BrickLink number that was made
+  for another Rebrickable print: compare the two before you make it.
   The texture list shows Rebrickable's part names.
   Without a key, this comes from a snapshot shipped with the program
   (`data/rebrickable_ldraw.json`, rebuilt with `python -m

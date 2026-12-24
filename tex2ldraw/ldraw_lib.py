@@ -46,8 +46,8 @@ read_text = library.read_text
 _index_lock = threading.Lock()
 
 
-def _part_index(lib: str) -> tuple[tuple[str, str, str], ...]:
-    """(name without .dat, title, Rebrickable number) of every part in the library's parts
+def _part_index(lib: str) -> tuple[tuple[str, str, str, tuple[str, ...]], ...]:
+    """(name without .dat, title, Rebrickable number, BrickLink prints) of every part in the library's parts
     folders, official and unofficial: read once (some seconds for the ~25,000 files, so the
     UI warms it in the background at start)."""
     return _indexed(_index_key(lib))
@@ -59,16 +59,17 @@ def _index_key(lib: str) -> tuple:
     return tuple((src, src.stamp()) for src in library.sources(lib))
 
 
-def _indexed(key: tuple) -> tuple[tuple[str, str, str], ...]:
+def _indexed(key: tuple) -> tuple[tuple[str, str, str, tuple[str, ...]], ...]:
     with _index_lock:
         return _read_index(key)
 
 
 KEYWORD_RE = re.compile(r"\bRebrickable\s+([A-Za-z0-9_.-]+)", re.I)
+BRICKLINK_RE = re.compile(r"\bBrickLink\s+(\w+p[a-z]*\d\w*)", re.I)  # a print's number: plain moulds are credited by many parts
 
 
 @lru_cache(maxsize=2)
-def _read_index(key: tuple) -> tuple[tuple[str, str, str], ...]:
+def _read_index(key: tuple) -> tuple[tuple[str, str, str, tuple[str, ...]], ...]:
     """key: _index_key. A part in an earlier source hides one of the same name in a later one."""
     out = {}
     for src, stamp in key:
@@ -78,28 +79,28 @@ def _read_index(key: tuple) -> tuple[tuple[str, str, str], ...]:
 
 
 @lru_cache(maxsize=8)
-def _source_index(src, stamp: float) -> dict[str, tuple[str, str]]:
-    """name -> (title, Rebrickable number) of the parts in one source (stamp: when it changed)."""
+def _source_index(src, stamp: float) -> dict[str, tuple[str, str, tuple[str, ...]]]:
+    """name -> (title, Rebrickable number, BrickLink prints) of the parts in one source (stamp: when it changed)."""
     out = {}
     for f in src.listdir("parts"):
         if not f.lower().endswith(".dat") or f[:-4].lower() in out:
             continue
         path = src.find(os.path.join("parts", f))
         try:
-            out[f[:-4].lower()] = _header(read_text(path).splitlines(keepends=True)) if path else ("", "")
+            out[f[:-4].lower()] = _header(read_text(path).splitlines(keepends=True)) if path else ("", "", ())
         except OSError:
             continue
     return out
 
 
-def _header(lines) -> tuple[str, str]:
-    """(title, Rebrickable number) from a part file's header.
+def _header(lines) -> tuple[str, str, tuple[str, ...]]:
+    """(title, Rebrickable number, BrickLink prints) from a part file's header.
 
     The number is the one a part author credits in a keyword line, "0 !KEYWORDS Rebrickable
     3070bpr0002", which about 9,000 of the library's parts carry. Blank lines run through
     the header, so this reads on to the first geometry line rather than the first non-0 one.
     """
-    title, number = "", ""
+    title, number, prints = "", "", []
     for i, line in enumerate(lines):
         if i == 0:
             title = " ".join(line.strip().removeprefix("0").split())
@@ -108,7 +109,8 @@ def _header(lines) -> tuple[str, str]:
         elif "!KEYWORDS" in line:
             found = KEYWORD_RE.search(line)
             number = number or (found.group(1) if found else "")
-    return title, number
+            prints += BRICKLINK_RE.findall(line)
+    return title, number, tuple(prints)
 
 
 def forget() -> None:
@@ -122,10 +124,32 @@ def forget() -> None:
 def _by_rebrickable(key: tuple) -> dict[str, str]:
     """Rebrickable part number (lower case) -> the library's part for it (key: _index_key)."""
     out = {}
-    for name, _title, number in _indexed(key):
+    for name, _title, number, _prints in _indexed(key):
         if number:
             out.setdefault(number.lower(), name)
     return out
+
+
+@lru_cache(maxsize=2)
+def _by_bricklink(key: tuple) -> dict[str, tuple[str, str]]:
+    """BrickLink print (lower case) -> (the library's part for it, the Rebrickable number that
+    part credits, "" for none). One that credits none goes first (key: _index_key)."""
+    out: dict[str, tuple[str, str]] = {}
+    for name, title, number, prints in _indexed(key):
+        for p in () if title.startswith("~") else prints:
+            if p.lower() not in out or out[p.lower()][1] and not number:
+                out[p.lower()] = (name, number)
+    return out
+
+
+def part_for_bricklink(number: str, lib: str | None = None) -> tuple[str, str] | None:
+    """(the library's part for a BrickLink print, the Rebrickable number it credits or ""), None
+    for none. BrickLink files some prints under one number that Rebrickable tells apart, so a part
+    that credits another Rebrickable number may or may not be the same print."""
+    lib = lib or config.ldraw_dir()
+    if not lib or not number:
+        return None
+    return _by_bricklink(_index_key(lib)).get(number.lower())
 
 
 def part_for(number: str, lib: str | None = None) -> str | None:
@@ -157,7 +181,7 @@ def search_parts(query: str, limit: int = 30, lib: str | None = None) -> list[tu
     words = query.lower().removesuffix(".dat").split()
     if not lib or not words:
         return []
-    parts = [(n, t) for n, t, _rb in _part_index(lib) if not t.startswith("~")]
+    parts = [(n, t) for n, t, *_ in _part_index(lib) if not t.startswith("~")]
     by_name = [p for p in parts if p[0].startswith(words[0])] if len(words) == 1 else []
     by_name.sort(key=lambda p: (len(p[0]), p[0]))
     by_title = [p for p in parts if p not in by_name and all(w in p[1].lower() for w in words)]
