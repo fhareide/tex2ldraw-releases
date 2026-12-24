@@ -263,6 +263,15 @@ def test_lego_silver_and_titanium_get_the_codes_ldraw_prints_use():
     assert [c.code for c in candidate_colors(COLORS, [315, 316])] == [315, 316]  # asked for by hand
 
 
+@pytest.mark.parametrize("rgb", [(215, 230, 150), (211, 220, 146), (204, 233, 145)])
+def test_lego_yellowish_green_is_not_light_lime(rgb):
+    """LEGO's textures draw Yellowish_Green (326) nearer Light_Lime (120), in these shades (#89)."""
+    from tex2ldraw.colors import candidate_colors, lego_inks
+    from tex2ldraw.palette import snap_color
+    assert snap_color(rgb, candidate_colors(COLORS), lego_inks()) == 326
+    assert snap_color(rgb, candidate_colors(COLORS, [15, 120]), lego_inks()) == 120  # asked for by hand
+
+
 def _dot(path, bg, dots, size=120, aa=4):
     """A background colour with small solid dots of each colour in `dots` (not a blend)."""
     im = Image.new("RGB", (size * aa, size * aa), bg)

@@ -19,6 +19,7 @@ downloading the app.
 - A print LDraw may already have under another number is pointed out, with a dashed mark such as **LDraw 27152p01?**, as the lobster 27152pr0002 ([#82](https://github.com/fhareide/tex2ldraw/issues/82)). LDraw's file has the same BrickLink number, but was made for another Rebrickable print, so compare the two before you make it. A file that names only the BrickLink number now counts as in LDraw. This needs a Rebrickable key.
 - Fixed: LEGO's silver and dark titanium inks were given the colours **Flat Silver** and **Titanium Metallic**, which no official LDraw print uses. They are now **Metallic Silver** and **Metallic Dark Grey**, as LDraw's own prints have them ([#71](https://github.com/fhareide/tex2ldraw/issues/71)). You can still pick the other two by hand. A colour you chose yourself is kept; a part you open again gets the new ones where the app chose.
 - Fixed: the eyedropper could name another colour than the app gives the same spot, as Titanium Metallic for LEGO's black.
+- Fixed: LEGO's yellowish green was always read as **Light Lime**, in Prints and in Review. It is now **Yellowish Green** ([#89](https://github.com/fhareide/tex2ldraw/issues/89)). Light Lime can still be picked by hand.
 
 ## 0.35.0
 

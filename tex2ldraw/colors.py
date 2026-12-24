@@ -18,11 +18,13 @@ PRINT_FINISHES = ("METAL", "PEARLESCENT")
 # Colour families that never appear in modern prints.
 SKIP_PREFIXES = ("Modulex_", "Fabuland_", "Obsolete_", "Electric_", "Conductive_", "Magnet")
 SKIP_SUFFIXES = ("_Ink",)
-# Never picked for a print by themselves, though LEGO's textures use their exact shades: no
-# official LDraw print has Flat_Silver (315) or Titanium_Metallic (316). Authors write LEGO's
-# silver as Metallic_Silver (80; its ink in data/lego_inks.json is that shade) and its titanium
-# as Metallic_Dark_Grey (87, the same value in LDConfig). Both can still be chosen by hand.
-NOT_IN_PRINTS = (315, 316)
+# Never picked for a print by themselves, though LEGO's textures have shades nearest them; all can
+# still be chosen by hand. No official LDraw print has Flat_Silver (315) or Titanium_Metallic (316):
+# authors write LEGO's silver as Metallic_Silver (80; its ink in data/lego_inks.json is that shade)
+# and its titanium as Metallic_Dark_Grey (87, the same value in LDConfig). Light_Lime (120) is what
+# LEGO's textures make of Yellowish_Green (326, #D7E696 in them): every print Rebrickable names that
+# colour in came out as it, and LEGO's 3D instructions have no printed part in Light_Lime plastic.
+NOT_IN_PRINTS = (120, 315, 316)
 
 # The library folder when this module was imported (scripts in bench/ use it);
 # the package itself reads config.ldraw_dir() at call time.
@@ -92,7 +94,7 @@ def load_ldconfig(path: str | None = None) -> dict[int, LDColor]:
 
 
 def candidate_colors(colors: dict[int, LDColor], allowed: list[int] | None = None) -> list[LDColor]:
-    """Colours a print may snap to: an explicit list, or every solid colour LDraw prints use."""
+    """Colours a print may snap to: an explicit list, or every solid colour a print is likely to use."""
     if allowed:
         return [colors[c] for c in allowed if c in colors]
     return [c for c in colors.values()
