@@ -37,3 +37,31 @@ def test_a_part_lying_along_another_axis_is_stood_on_the_ldraw_part():
     assert np.abs(lego.reshape(-1, 3) @ R.T + t - ld).max() < 0.05
     # no turn has the box of a part of another size: nothing to take
     assert g._stood(lego.reshape(-1, 3) * 2, lego * 2, target, ld) is None
+
+
+def _slab(outline, y0, y1):
+    """Triangles of the prism over a convex outline ((x, z) corners) between two heights."""
+    n = len(outline)
+    at = lambda i, y: [outline[i % n][0], y, outline[i % n][1]]
+    caps = [[at(0, y), at(i, y), at(i + 1, y)] for y in (y0, y1) for i in range(1, n - 1)]
+    walls = [q for i in range(n) for q in ([at(i, y0), at(i + 1, y0), at(i + 1, y1)], [at(i, y0), at(i + 1, y1), at(i, y1)])]
+    return np.array(caps + walls, float)
+
+
+def test_a_part_round_at_one_end_is_turned_the_ldraw_parts_way(monkeypatch):
+    # LEGO's 5520, a 2 x 2 tile round at one end, is round towards +X, LDraw's towards -Z. Both have
+    # the same box, and most of either lies on the other whichever way it is turned (issue #83)
+    a = np.linspace(-np.pi / 2, np.pi / 2, 17)
+    towards_x = [(-20.0, 20.0), (-20.0, -20.0)] + [(20 * np.cos(v), 20 * np.sin(v)) for v in a]
+    towards_z = [(z, -x) for x, z in towards_x]  # the same outline a quarter turn round
+    ldraw = _slab(towards_z, 0, 8)
+    # LEGO's is hollow underneath, which LDraw's is not here: off the part however it is turned
+    outside = _cut(_slab(towards_x, 0, 8))
+    lego = np.concatenate([outside, _slab([(0.9 * x, 0.9 * z) for x, z in towards_x], 1.5, 6.5)])
+    ld = ldraw.reshape(-1, 3)
+    made = {"Shell": g.FaceMesh(lego, np.zeros((len(lego), 3, 2)))}, lego.reshape(-1, 3), g.FaceMesh(ldraw, np.zeros((len(ldraw), 3, 2))), ld
+    monkeypatch.setattr(g, "_prepared", lambda *a, **k: made)
+    _, R, t, _ = g._fit.__wrapped__("x", "x.dat", "", False, 0.0, False, (0, 0, 0))
+    assert np.allclose(R @ [1, 0, 0], [0, 0, -1])
+    assert g._out_share(outside, made[2], np.eye(3), np.zeros(3)) > g.OUT_SHARE
+    assert g._out_share(outside, made[2], R, t) == 0

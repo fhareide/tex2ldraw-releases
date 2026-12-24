@@ -193,17 +193,24 @@ def _fit(design: str, ldraw_part: str, root: str, search: bool,
         # A part alike front and back but for one wall (a panel, 35323) fits the wrong way round
         # with the same median: most of its corners match either way. Its faces tell: where a
         # good share of their area lies off the LDraw part, a turn about Y that puts them on it wins.
+        # So does one that takes in what sticks far out of it: a tile round at one end (5520, issue
+        # #83) lies mostly on the part either way, its underside off it either way, but turned
+        # wrong its square corners stand out where the LDraw part is round.
         tris = shell.reshape(-1, 3, 3)
         off = _off_share(tris, target, R, t)
         if off > OFF_SHARE:
+            out = _out_share(tris, target, R, t)
             for q in (2, 1, 3):
                 Rq = quarter_turns((0, q, 0))
                 pts = sample @ Rq.T
                 tq = _icp(pts, target, (ld.min(0) + ld.max(0)) / 2 - (pts.min(0) + pts.max(0)) / 2, 12)
                 rq = _residual(pts, target, tq)
                 oq = _off_share(tris, target, Rq, tq)
-                if rq <= res + 0.1 and oq < 0.5 * off:
-                    res, R, t, off = rq, Rq, tq, oq
+                if rq > res + 0.1:
+                    continue
+                uq = _out_share(tris, target, Rq, tq) if out > OUT_SHARE and oq < off else out
+                if oq < 0.5 * off or uq < 0.25 * out:
+                    res, R, t, off, out = rq, Rq, tq, oq, uq
     if not any(turn):
         # LDraw has many Technic parts (beams, panels) lying along another axis than LEGO's: no
         # turn about Y puts those on each other. Where the fit so far is poor, every way of
@@ -222,6 +229,8 @@ def _fit(design: str, ldraw_part: str, root: str, search: bool,
 
 OFF_SHARE = 0.1  # of the original mesh's area off the LDraw part before turned fits are tried
 OFF_DIST = 1.0   # LDU: a face's middle this far from the LDraw part is off it
+OUT_SHARE = 0.02  # of the original mesh's surface far out of the LDraw part before a turn is taken for it
+OUT_DIST = 2.0   # LDU: this far from the LDraw part is far out: more than the two models' details differ
 BOX_SLACK = 6.0  # LDU: how much a turned part's box may differ from the LDraw part's, per axis
 
 
@@ -265,6 +274,22 @@ def _off_share(tris: np.ndarray, target: FaceMesh, R: np.ndarray, t: np.ndarray)
         return 0.0
     c = tris.mean(1) @ R.T + t
     return float(area[np.linalg.norm(_closest_points(c, target) - c, axis=1) > OFF_DIST].sum() / area.sum())
+
+
+def _out_share(tris: np.ndarray, target: FaceMesh, R: np.ndarray, t: np.ndarray, n: int = 1500) -> float:
+    """The share of the triangles' surface, placed at p @ R.T + t, that is more than OUT_DIST from the
+    target: told from n points spread evenly over it, as a big triangle's middle says nothing of
+    its corners (_off_share)."""
+    area = np.linalg.norm(np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]), axis=1)
+    if not area.sum():
+        return 0.0
+    k = np.arange(n)
+    T = tris[np.minimum(np.searchsorted(np.cumsum(area) / area.sum(), (k + 0.5) / n), len(tris) - 1)]
+    u, v = (k * 0.754877666) % 1, (k * 0.569840291) % 1  # an even spread over the unit square
+    far = u + v > 1
+    u[far], v[far] = 1 - u[far], 1 - v[far]
+    p = (T[:, 0] + u[:, None] * (T[:, 1] - T[:, 0]) + v[:, None] * (T[:, 2] - T[:, 0])) @ R.T + t
+    return float((np.linalg.norm(_closest_points(p, target) - p, axis=1) > OUT_DIST).mean())
 
 
 @lru_cache(maxsize=16)
