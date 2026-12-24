@@ -17,6 +17,8 @@ downloading the app.
 - Fixed: prints on the 2 x 2 tile with a rounded end, 5520, came out a quarter turn off, as LEGO's model of it faces another way than LDraw's ([#83](https://github.com/fhareide/tex2ldraw/issues/83)). Open the print again and leave out any turning you did by hand. Parts are lined up again the first time you open them, which can take a moment.
 - **Mirror ⇠** and **Mirror ⇢** in Vectors copy to the other side of the part: select one eye, and the other becomes its mirror image, or is made where there is none ([#72](https://github.com/fhareide/tex2ldraw/issues/72)). Before, one eye on its own was mirrored in itself; Shift-click still does that.
 - A print LDraw may already have under another number is pointed out, with a dashed mark such as **LDraw 27152p01?**, as the lobster 27152pr0002 ([#82](https://github.com/fhareide/tex2ldraw/issues/82)). LDraw's file has the same BrickLink number, but was made for another Rebrickable print, so compare the two before you make it. A file that names only the BrickLink number now counts as in LDraw. This needs a Rebrickable key.
+- Fixed: LEGO's silver and dark titanium inks were given the colours **Flat Silver** and **Titanium Metallic**, which no official LDraw print uses. They are now **Metallic Silver** and **Metallic Dark Grey**, as LDraw's own prints have them ([#71](https://github.com/fhareide/tex2ldraw/issues/71)). You can still pick the other two by hand. A colour you chose yourself is kept; a part you open again gets the new ones where the app chose.
+- Fixed: the eyedropper could name another colour than the app gives the same spot, as Titanium Metallic for LEGO's black.
 
 ## 0.35.0
 

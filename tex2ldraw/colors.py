@@ -18,6 +18,11 @@ PRINT_FINISHES = ("METAL", "PEARLESCENT")
 # Colour families that never appear in modern prints.
 SKIP_PREFIXES = ("Modulex_", "Fabuland_", "Obsolete_", "Electric_", "Conductive_", "Magnet")
 SKIP_SUFFIXES = ("_Ink",)
+# Never picked for a print by themselves, though LEGO's textures use their exact shades: no
+# official LDraw print has Flat_Silver (315) or Titanium_Metallic (316). Authors write LEGO's
+# silver as Metallic_Silver (80; its ink in data/lego_inks.json is that shade) and its titanium
+# as Metallic_Dark_Grey (87, the same value in LDConfig). Both can still be chosen by hand.
+NOT_IN_PRINTS = (315, 316)
 
 # The library folder when this module was imported (scripts in bench/ use it);
 # the package itself reads config.ldraw_dir() at call time.
@@ -87,18 +92,18 @@ def load_ldconfig(path: str | None = None) -> dict[int, LDColor]:
 
 
 def candidate_colors(colors: dict[int, LDColor], allowed: list[int] | None = None) -> list[LDColor]:
-    """Colours a print may snap to: an explicit list, or every solid colour."""
+    """Colours a print may snap to: an explicit list, or every solid colour LDraw prints use."""
     if allowed:
         return [colors[c] for c in allowed if c in colors]
     return [c for c in colors.values()
-            if (not c.finish or c.finish in PRINT_FINISHES) and c.code not in (16, 24)
+            if (not c.finish or c.finish in PRINT_FINISHES) and c.code not in (16, 24, *NOT_IN_PRINTS)
             and not c.name.startswith(SKIP_PREFIXES) and not c.name.endswith(SKIP_SUFFIXES)]
 
 
 @lru_cache(maxsize=1)
 def lego_inks() -> dict[int, tuple[int, int, int]]:
     """LDraw code -> the colour LEGO's textures give that ink, where it is far from LDConfig's
-    (black is #323232 in them, nearer Titanium_Metallic than Black). Fitted from the official
+    (black is #323232 in them, nearer Metallic_Dark_Grey than Black). Fitted from the official
     patterns of the same prints by bench/fit_inks.py; palette.quantize matches either colour."""
     try:
         with open(os.path.join(os.path.dirname(__file__), "data", "lego_inks.json"), encoding="utf-8") as f:

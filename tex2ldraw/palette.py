@@ -286,6 +286,13 @@ def _assign_codes(group_lab: np.ndarray, cand_lab: np.ndarray, cand_codes: np.nd
     return out
 
 
+def snap_color(rgb, candidates: list[LDColor], inks: dict[int, tuple[int, int, int]]) -> int:
+    """The code quantize gives a print of this one colour."""
+    lab = lambda v: srgb_to_lab(np.array(v, np.float64))
+    ink = np.array([lab(inks[c.code]) if c.code in inks else [np.nan] * 3 for c in candidates])
+    return int(_assign_codes(lab([rgb]), lab([c.rgb for c in candidates]), np.array([c.code for c in candidates]), ink)[0])
+
+
 def _force_codes(codes: np.ndarray, want: np.ndarray, group_lab: np.ndarray,
                  cand_lab: np.ndarray, cand_codes: np.ndarray) -> np.ndarray:
     """Make sure every code in `want` is used: whichever group is nearest to

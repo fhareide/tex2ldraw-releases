@@ -231,8 +231,8 @@ def test_fixed_palette_without_keep(tmp_path):
 
 @pytest.mark.parametrize("palette", [None, [0, 15, 316]])
 def test_lego_ink_snaps_to_its_code(palette):
-    """LEGO's textures draw black as #323232, nearer Titanium_Metallic (316) than Black; with
-    the ink, black is matched at either colour."""
+    """LEGO's textures draw black as #323232, nearer Metallic_Dark_Grey (87, and 316 where the
+    palette asks for it) than Black; with the ink, black is matched at either colour."""
     from tex2ldraw.palette import quantize
     from tex2ldraw.colors import candidate_colors
     rgb = np.full((60, 60, 3), 244, np.uint8)
@@ -242,8 +242,25 @@ def test_lego_ink_snaps_to_its_code(palette):
     def square(**kw):  # the code the grey square snaps to, at its own size (no resize ringing)
         q = quantize(rgb, alpha, cands, fixed_palette=bool(palette), target_size=60, **kw)
         return int(q.cluster_codes[q.clusters[25, 25]])
-    assert square() == 316
+    assert square() == (316 if palette else 87)
     assert square(inks={0: (50, 50, 50)}) == 0
+
+
+def test_lego_silver_and_titanium_get_the_codes_ldraw_prints_use():
+    """LEGO's textures use the exact shades of Flat_Silver (315) and Titanium_Metallic (316), which
+    no official print has: they become Metallic_Silver and Metallic_Dark_Grey (#71)."""
+    from tex2ldraw.colors import candidate_colors, lego_inks
+    from tex2ldraw.palette import quantize, snap_color
+    cands = candidate_colors(COLORS)
+    rgb = np.full((60, 60, 3), 140, np.uint8)
+    rgb[10:40, 10:30] = (62, 60, 57)
+    rgb[10:40, 40:50] = 105
+    q = quantize(rgb, np.full((60, 60), 255, np.uint8), cands, target_size=60, inks=lego_inks())
+    code = lambda x: int(q.cluster_codes[q.clusters[25, x]])
+    assert [code(5), code(20), code(45)] == [80, 87, 72]
+    # the eyedropper names the same ones, and black at LEGO's shade
+    assert [snap_color(v, cands, lego_inks()) for v in [(140,) * 3, (62, 60, 57), (50,) * 3]] == [80, 87, 0]
+    assert [c.code for c in candidate_colors(COLORS, [315, 316])] == [315, 316]  # asked for by hand
 
 
 def _dot(path, bg, dots, size=120, aa=4):

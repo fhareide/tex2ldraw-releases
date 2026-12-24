@@ -1,8 +1,8 @@
 """Fit data/lego_inks.json: the colour LEGO's textures give each LDraw print colour.
 
 LEGO renders some inks far from LDConfig's value: black is #323232 in the textures,
-nearer Titanium_Metallic (#3E3C39) than Black (#1B2A34), so nearest-colour snapping
-picks 316. bench/paired.py records, for every pair, the texture's own colour behind
+nearer Metallic_Dark_Grey (#3E3C39) than Black (#1B2A34), so nearest-colour snapping
+picks 87. bench/paired.py records, for every pair, the texture's own colour behind
 each code we snapped to and which code the official LDraw pattern has there. Each of
 our colours whose area the official mostly (MAJORITY) gives one code is a sample
 "texture colour -> code"; a code's ink is the median of its samples, one per pair.

@@ -28,7 +28,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 from .. import __version__, assembly, builder_app, config, errlog, flatparts, ldd, lego, net, plain, progress, project, rebrickable, revisions, stickers, symmetry
 from ..batch import NAME_RE, TILES
-from ..colors import candidate_colors, load_ldconfig, srgb_to_lab
+from ..colors import NOT_IN_PRINTS, candidate_colors, lego_inks, load_ldconfig, srgb_to_lab
 import numpy as np
 from shapely.geometry import Polygon
 from shapely.ops import unary_union
@@ -286,7 +286,7 @@ class App:
 
     # -- API ---------------------------------------------------------------
     def api_colors(self, _q):
-        cand = {c.code for c in candidate_colors(self.colors)}
+        cand = {c.code for c in candidate_colors(self.colors)} | set(NOT_IN_PRINTS)  # those only by hand
         return [{"code": c.code, "name": c.name.replace("_", " "), "hex": "#%02X%02X%02X" % c.rgb,
                  "finish": c.finish.lower(), "print": c.code in cand}
                 for c in sorted(self.colors.values(), key=lambda c: c.code)]
@@ -2475,11 +2475,10 @@ class App:
         Used by the page's eyedropper, so picking a pixel of the artwork names
         the colour the pipeline would have chosen for it.
         """
+        from ..palette import snap_color
         rgb = [min(255, max(0, int(v))) for v in list(body.get("rgb") or [0, 0, 0])[:3]]
         cand = candidate_colors(self.colors)
-        lab = srgb_to_lab(np.array([c.rgb for c in cand], np.float64))
-        d = ((lab - srgb_to_lab(np.array(rgb, np.float64))) ** 2).sum(1)
-        c = cand[int(d.argmin())]
+        c = self.colors[snap_color(rgb, cand, lego_inks())]
         return {"code": c.code, "name": c.name.replace("_", " ")}
 
     def api_convert(self, body):

@@ -12,6 +12,15 @@
    "pairs": 326,
    "gain": 20.64
   },
+  "80": {
+   "name": "Metallic_Silver",
+   "rgb": [
+    140,
+    140,
+    140
+   ],
+   "pairs": 36
+  },
   "82": {
    "name": "Metallic_Gold",
    "rgb": [
