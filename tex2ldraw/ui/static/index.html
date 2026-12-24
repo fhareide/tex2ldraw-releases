@@ -814,8 +814,8 @@ body.review #views, body.review #textView { display: none !important; }
       <button class="small" id="vecDraw" title="Draw (D): click points one by one. Start on a point of an area's outline and end on another point of it: a line with bends across the area splits it in two, like Connect. Start away from the lines and click the first point again: a new area inside the one you drew in, for a shape the trace missed. New areas are coloured by the pixels under them. Enter finishes, Backspace takes the last point back, Esc stops">Draw<span class="k">D</span></button>
       <button class="small" id="vecCut" title="Cut (K): a straight line between the two selected points on one area's outline; the smaller piece it cuts off goes to the area next to it. Cuts a letter off the image edge: its yellow points there go">Cut<span class="k">K</span></button>
       <button class="small" id="vecRemove" title="Remove the selected line (Delete): the areas on its two sides become one. With points selected: every line all of whose points are selected goes (Shift+Delete), so an area boxed in whole joins what is round it; Delete alone takes only the points">Remove line<span class="k">Del</span></button>
-      <button class="small" id="vecMirrorLR" title="Make the selected lines symmetric: their left half mirrored onto the right, across the part's middle (X 0) where they span it, else the middle of their bounds. Shift-click: always the middle of their bounds. Drag a box or Ctrl/Cmd-click lines to select several (an eye, or both eyes)">Mirror ⇢</button>
-      <button class="small" id="vecMirrorRL" title="Make the selected lines symmetric: their right half mirrored onto the left, across the part's middle (X 0) where they span it, else the middle of their bounds. Shift-click: always the middle of their bounds">Mirror ⇠</button>
+      <button class="small" id="vecMirrorLR" title="Mirror the left side onto the right. Select an eye on one side of the part's middle (X 0): the other eye becomes its mirror image, or gets made where there is none. Select lines over the middle, or on both sides, and they become symmetric. Shift-click: across the selection's own middle instead, to make one shape symmetric. Drag a box or Ctrl/Cmd-click lines to select several (an eye, or both eyes)">Mirror ⇢</button>
+      <button class="small" id="vecMirrorRL" title="Mirror the right side onto the left. Select an eye on one side of the part's middle (X 0): the other eye becomes its mirror image, or gets made where there is none. Select lines over the middle, or on both sides, and they become symmetric. Shift-click: across the selection's own middle instead, to make one shape symmetric">Mirror ⇠</button>
       <button class="small" id="vecFindMesh" title="Find mesh lines: selects the stretches of the lines that run along a crease of the part (where it bends at least the angle beside this, like where a sole meets the boot): the ones Follow mesh is for. Look at what is selected, take out what is wrong (Ctrl/Cmd-click), then Follow mesh (N). A lower angle finds more, also on gentle bends">Find mesh lines</button>
       <input id="creaseAngle" type="number" min="5" max="150" step="5" value="40" style="width:48px" title="Find mesh lines: how much the part must bend along a line, in degrees">
       <button class="small" id="vecMirrorPart" title="Copy the selected lines on one side of the part onto the selected lines on its other side, mirrored through the part itself: for two print areas apart in the texture, like two paws. Select both (a box round each, Ctrl/Cmd for the second); the side of the first one picked is copied">Mirror on part ⇄</button>
@@ -4131,11 +4131,110 @@ function mirrorAxis(pts) {
   if (x !== null && !one) x = zeroAt(lduMapFor([[x, y]]).m) ?? x;  // again on the facet it found
   return x !== null && x > lo && x < hi && Math.abs(x - mid) < 0.1 * (hi - lo) ? x : mid;
 }
+// The part's middle (X 0) at the height of the points ps, in px, also where they are all on one side
+// of it: on a curved part the facet there is found from facet to facet. null: not known here.
+function partMiddle(ps) {
+  const xs = ps.map((p) => p[0]), y = ps.reduce((a, p) => a + p[1], 0) / ps.length;
+  for (let x of [(Math.min(...xs) + Math.max(...xs)) / 2, (VE.f[0] + VE.f[2]) / 2]) {
+    for (let i = 0; i < 12; i++) {
+      const m = lduMapFor([[x, y]]).m;
+      if (!m || !(lduAxes(m) || []).includes(0) || Math.abs(m[0][0]) < 1e-9 || Math.abs(m[0][1]) > 1e-3 * Math.abs(m[0][0])) break;
+      const to = -(m[0][1] * y + m[0][2]) / m[0][0];
+      if (!(to > VE.f[0] && to < VE.f[2])) break;
+      if (Math.abs(to - x) < 0.01) return to;
+      x = to;
+    }
+  }
+  return null;
+}
+// Lines on one side of the part's middle x0 (an eye) mirrored onto the other side (issue #72): each
+// takes the place of the line it matches there, colour and all; an area with none there is copied
+// over. s: 1 copies the left side, -1 the right; lines selected on the side that is copied onto
+// take the mirror image of the line they match.
+function mirrorAcross(sel, x0, s) {
+  const err = (m) => { $("err").textContent = m; };
+  const ch = VE.vec.chains, r3 = (v) => Math.round(v * 1000) / 1000;
+  const mir = (p) => [r3(2 * x0 - p[0]), p[1]];
+  const from = (c) => c.pts.every((p) => (p[0] - x0) * s <= 5e-3), onto = (c) => c.pts.every((p) => (p[0] - x0) * s >= -5e-3);
+  const box = (ps) => { const x = ps.map((p) => p[0]), y = ps.map((p) => p[1]); return [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)]; };
+  const diag = (b) => Math.hypot(b[2] - b[0], b[3] - b[1]) || 1e-6;
+  const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  // how unlike line b's shape and place the mirror image of line a is: 0 the same, null no match
+  const unlike = (a, b) => {
+    if (!!ch[a].closed !== !!ch[b].closed) return null;
+    const m = ch[a].pts.map(mir), t = ch[b].pts, p = box(m), q = box(t), D = Math.max(diag(p), diag(q));
+    if (Math.min(diag(p), diag(q)) < 0.6 * D) return null;
+    let d = Math.max(...p.map((v, i) => Math.abs(v - q[i])));
+    if (!ch[a].closed) {
+      const [a0, a1, b0, b1] = [m[0], m[m.length - 1], t[0], t[t.length - 1]];
+      d = Math.max(d, Math.min(Math.max(far(a0, b0), far(a1, b1)), Math.max(far(a0, b1), far(a1, b0))));
+    }
+    return d <= 0.5 * D ? d / D : null;
+  };
+  const S = new Set(sel), found = [];
+  ch.forEach((a, ai) => { if (from(a)) ch.forEach((b, bi) => {
+    if (ai === bi || !onto(b) || !(S.has(ai) || S.has(bi))) return;
+    const d = unlike(ai, bi); if (d !== null) found.push([d, ai, bi]);
+  }); });
+  const used = new Set(), pairs = [];
+  for (const [, a, b] of found.sort((x, y) => x[0] - y[0])) if (!used.has(a) && !used.has(b)) { used.add(a); used.add(b); pairs.push([a, b]); }
+  const alone = sel.filter((ci) => !used.has(ci)), copy = alone.filter((ci) => ch[ci].closed && from(ch[ci]));
+  const missed = alone.length - copy.length;
+  if (!pairs.length && !copy.length) return err(`Mirror: found no line on the ${s > 0 ? "left" : "right"} to copy for what is selected on the ${s > 0 ? "right" : "left"}.`);
+  const before = JSON.stringify(VE.vec);
+  // the ends of the lines replaced, with every line that meets them there: they move along
+  const ends = pairs.filter(([, b]) => !ch[b].closed).map(([a, b]) => {
+    const m = ch[a].pts.map(mir), t = ch[b].pts, L = t.length - 1, e = m[m.length - 1];
+    if (Math.max(far(m[0], t[0]), far(e, t[L])) > Math.max(far(m[0], t[L]), far(e, t[0]))) m.reverse();
+    m[0] = constrain(t[0], m[0]); m[m.length - 1] = constrain(t[L], m[m.length - 1]);
+    return { b, m, at: [0, L].map((k) => linked(b, k).map(([oi, ok]) => [oi, ok === 0])) };
+  });
+  // the areas' colours come along: told by the copied area's own pixels, or chosen by hand for it
+  const like = VE.vec.like = VE.vec.like || {}, areas = new Map();
+  for (const ci of [...copy, ...pairs.filter(([a]) => ch[a].closed).flat()]) areas.set(ci, innerArea(ci));
+  const looks = new Map([...copy, ...pairs.filter(([a]) => ch[a].closed).map(([a]) => a)].map((ci) => [areas.get(ci), like[areas.get(ci)] || vecRings(areas.get(ci)).map(ringPts)]));
+  const paint = (R, NR) => {
+    like[NR] = looks.get(R);
+    const cs = VE.vec.colours || {};
+    if (cs[R] != null) VE.vec.colours = { ...cs, [NR]: cs[R] }; else delete cs[NR];
+  };
+  const gone = new Set(), pins = new Set((VE.vec.pins || []).map(pinKey)), set = [];
+  const pinned = (a, b) => { if (b !== undefined) ch[b].pts.forEach((p) => gone.add(pinKey(p))); ch[a].pts.forEach((p) => { if (pins.has(pinKey(p))) set.push(mir(p)); }); };
+  for (const [a, b] of pairs) pinned(a, b);
+  for (const a of copy) pinned(a);
+  for (const [a, b] of pairs) if (ch[a].closed) {
+    const m = ch[a].pts.map(mir), turn = (ps) => Math.sign(ps.reduce((v, p, i) => { const q = ps[(i + 1) % ps.length]; return v + p[0] * q[1] - q[0] * p[1]; }, 0));
+    if (turn(m) !== turn(ch[b].pts)) m.reverse();  // keep each side's area where it was
+    ch[b].pts = m; paint(areas.get(a), areas.get(b));
+  }
+  for (const { b, m } of ends) ch[b].pts = m;
+  for (const { m, at } of ends) at.forEach((ls, i) => { for (const [oi, first] of ls) ch[oi].pts[first ? 0 : ch[oi].pts.length - 1] = [...m[i ? m.length - 1 : 0]]; });
+  if (copy.length) {
+    const dup = copyAreas(copy, areas, looks);
+    for (const ci of dup.copies) ch[ci].pts = ch[ci].pts.map(mir).reverse();  // turned round again: its area stays on the same hand
+    const msg = dupPlace(dup);
+    if (msg) { VE.vec = JSON.parse(before); buildLines(); return err(`Mirror: something else is in the way on the ${s > 0 ? "right" : "left"}. Remove it there first (select its outline, then Remove line), then Mirror again.`); }
+  }
+  if (VE.vec.pins) {
+    const all = [...VE.vec.pins.filter((p) => !gone.has(pinKey(p))), ...set];
+    VE.vec.pins = [...new Map(all.map((p) => [pinKey(p), p])).values()];
+  }
+  buildLines();
+  commitVectors();
+  err(missed ? `Mirrored. ${missed === 1 ? "1 selected line has" : missed + " selected lines have"} no match on the other side and stayed as ${missed === 1 ? "it was" : "they were"}.` : "");
+}
 function mirrorSelected(dir, own = false) {  // own: across the middle of the selection's bounds
   const err = (m) => { $("err").textContent = m; };
   const sel = [...VE.lines];
   if (!sel.length) return err("Select the lines to mirror: click one, Ctrl/Cmd-click more, then Mirror.");
   const ch = VE.vec.chains, pts = sel.flatMap((ci) => ch[ci].pts);
+  if (!own) {  // all clear of the part's middle, and not on both sides alike: onto the other side
+    const c = partMiddle(pts), sideOf = (ci) => (ch[ci].pts.every((p) => p[0] <= c + 5e-3) ? -1 : ch[ci].pts.every((p) => p[0] >= c - 5e-3) ? 1 : 0);
+    if (c !== null && sel.every(sideOf)) {
+      const x = pts.map((p) => p[0]), lo = Math.min(...x), hi = Math.max(...x);
+      if (!(c > lo && c < hi && Math.abs(c - (lo + hi) / 2) < 0.1 * (hi - lo))) return mirrorAcross(sel, c, dir === "lr" ? 1 : -1);
+    }
+  }
   const xs = pts.map((p) => p[0]), x0 = own ? (Math.min(...xs) + Math.max(...xs)) / 2 : mirrorAxis(pts);
   const s = dir === "lr" ? 1 : -1;  // master side: s * (x - x0) < 0
   const ON = 5e-3;  // on the middle: the axis from the LDU map is good to about a thousandth of a px
@@ -5922,22 +6021,30 @@ function duplicateSelected() {
   const loops = ch.map((_, ci) => ci).filter((ci) => ch[ci].closed
     && (VE.lines.has(ci) || ci === VE.line || ch[ci].pts.every((_, k) => sel.has(pickKey({ ci, k })))));
   if (!loops.length) return err("Duplicate: select whole areas first: click an area's outline, or drag a box round it.");
+  const dup = copyAreas(loops);
+  VE.sel = VE.sel2 = null; VE.more = []; VE.line = null; VE.lines.clear();
+  buildLines();
+  xfStart("grab", dup);
+}
+// A loop's own area: the side a hair inside it.
+function innerArea(ci) {
+  const c = VE.vec.chains[ci], q = c.pts.slice(0, -1), [a, b] = [q[0], q[1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+  const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], n = [-(b[1] - a[1]) / L * 0.01, (b[0] - a[0]) / L * 0.01];
+  const p = inPoly(q, [m[0] + n[0], m[1] + n[1]]) ? [m[0] + n[0], m[1] + n[1]] : [m[0] - n[0], m[1] - n[1]];
+  const R = areaAt(p);
+  return R === c.left || R === c.right ? R : c.left;
+}
+// Copies of loops, lying on them still, as areas of their own (dupPlace settles what they lie in).
+// inner: each loop's own area, looks: the outlines an area has its colour from, where known already.
+function copyAreas(loops, inner = new Map(loops.map((ci) => [ci, innerArea(ci)])), looks = new Map()) {
+  const ch = VE.vec.chains;
   const dup = { before: JSON.stringify(ch), regions: VE.vec.regions, like: JSON.stringify(VE.vec.like || {}), colours: JSON.stringify(VE.vec.colours || null) || "null", copies: [] };
   const like = VE.vec.like = VE.vec.like || {};
-  // each loop's own area: the side a hair inside it
-  const inner = new Map();
-  for (const ci of loops) {
-    const c = ch[ci], q = c.pts.slice(0, -1), [a, b] = [q[0], q[1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], n = [-(b[1] - a[1]) / L * 0.01, (b[0] - a[0]) / L * 0.01];
-    const p = inPoly(q, [m[0] + n[0], m[1] + n[1]]) ? [m[0] + n[0], m[1] + n[1]] : [m[0] - n[0], m[1] - n[1]];
-    const R = areaAt(p);
-    inner.set(ci, R === c.left || R === c.right ? R : c.left);
-  }
   const made = new Map();  // a copied area -> its copy
   for (const ci of loops) made.set(inner.get(ci), VE.vec.regions++);
   for (const ci of loops) {
     const c = ch[ci], R = inner.get(ci), out = c.left === R ? c.right : c.left, NR = made.get(R);
-    if (!like[NR]) like[NR] = like[R] || vecRings(R).map(ringPts);
+    if (!like[NR]) like[NR] = looks.get(R) || like[R] || vecRings(R).map(ringPts);
     if (VE.vec.colours && VE.vec.colours[R] != null) VE.vec.colours[NR] = VE.vec.colours[R];
     // a copy inside another copy lies in that one; the others' outside is found where they are put
     const O = made.has(out) ? made.get(out) : -1;
@@ -5945,9 +6052,7 @@ function duplicateSelected() {
     dup.copies.push(ch.length - 1);
   }
   dup.targets = dup.copies.flatMap((ci) => ch[ci].pts.map((p, k) => ({ ci, k, p: [...p] })));
-  VE.sel = VE.sel2 = null; VE.more = []; VE.line = null; VE.lines.clear();
-  buildLines();
-  xfStart("grab", dup);
+  return dup;
 }
 // Where the copies were put: each that has no outside yet takes the area round it. A message when
 // one crosses a line or holds other lines (then it stays on the mouse).

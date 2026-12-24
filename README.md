@@ -371,11 +371,15 @@ Undo) brings them back. An edit that makes outlines cross turns those
 regions red, and Save waits until they are fixed.
 Click a line to select it, drag a box to select the lines wholly inside it,
 and Ctrl/Cmd-click (or Ctrl/Cmd-drag) to add or take out more; Esc clears.
-To make a shape symmetric, select it (an eye, or both eyes), then **Mirror ⇢**
-(the left half mirrored onto the right, across the middle of what is
-selected) or **Mirror ⇠**. A loop over the middle becomes its half and that
-half mirrored; a loop on the other side becomes the mirror image of its
-counterpart; other points slide onto the mirrored lines, so no area tears.
+To copy an eye to the other side, select it (a box round it takes what is in it
+too), then **Mirror ⇠** (the right side onto the left) or **Mirror ⇢** (the left
+side onto the right). The other eye becomes its mirror image across the part's
+middle, colours and all; where there is none, it is made. If something else is
+in the way there, remove that first. Shapes over the middle, or on both sides
+alike, become symmetric: a loop over the middle becomes its half and that half
+mirrored, and other points slide onto the mirrored lines, so no area tears.
+**Shift**-click mirrors across the selection's own middle instead, which makes
+one shape on the side of the part symmetric.
 **Mirror on part ⇄** mirrors through the part itself instead, for two print
 areas that are apart in the texture (an animal's two paws): select both, the
 one to copy first. Each point goes onto the part by its UVs, across the
