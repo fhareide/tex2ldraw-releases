@@ -42,7 +42,7 @@ from .lego_parts import TEX, PartSpec, _merge_cells, _plain, _shoelace, design_n
 
 ITEMS_DATA = os.path.join(os.path.dirname(__file__), "data", "design_items.json")
 MIN_COVER = 0.6  # least share of every print an automatically chosen LDraw part must take
-VERSION = 17  # bump to refit cached parts after a fitting change
+VERSION = 18  # bump to refit cached parts after a fitting change
 ORIGINAL_SHARE = 0.1  # of the progress bar for building a part from its OBJ, against 1 per LDraw part tried
 PLAIN_OBJECTS = ("Shell", "Exp_ColorChange_1")  # part geometry that can also carry a whole-part print
 PLAIN_RE = re.compile(r"^(Shell|Exp_ColorChange_(\d+))$")  # ... and Exp_ColorChange_2, _3 of multi-colour moulds

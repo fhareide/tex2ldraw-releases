@@ -593,9 +593,8 @@ def fit(objs: dict, target_tris: np.ndarray) -> tuple[np.ndarray, np.ndarray, fl
     target = geomdump.FaceMesh(target_tris, np.zeros((len(target_tris), 3, 2)))
     ld = target_tris.reshape(-1, 3)
     sample = shell[:: max(1, len(shell) // 600)]
-    centre = lambda pts: (ld.min(0) + ld.max(0)) / 2 - (pts.min(0) + pts.max(0)) / 2  # noqa: E731
     with progress.share(0.0, 0.2):
-        t = geomdump._icp(sample, target, centre(sample), 12)
+        t = geomdump._slid(sample, target, shell, ld)
         res = geomdump._residual(sample, target, t)
     R = np.eye(3)
     tris = shell.reshape(-1, 3, 3)
@@ -605,14 +604,14 @@ def fit(objs: dict, target_tris: np.ndarray) -> tuple[np.ndarray, np.ndarray, fl
         with progress.share(0.2, 0.8, "Trying other ways to line the two up"):
             res2, R2, t2 = geomdump._search(shell[:: max(1, len(shell) // 400)], target, ld)
         if res2 < 0.7 * res:
-            res, R, t = res2, R2, t2
+            res, R, t = res2, R2, geomdump._on_box(shell @ R2.T, ld, t2)
     else:
         off = geomdump._off_share(tris, target, R, t)
         if off > geomdump.OFF_SHARE:
             for q in (2, 1, 3):
                 Rq = geomdump.quarter_turns((0, q, 0))
                 pts = sample @ Rq.T
-                tq = geomdump._icp(pts, target, centre(pts), 12)
+                tq = geomdump._slid(pts, target, shell @ Rq.T, ld)
                 rq, oq = geomdump._residual(pts, target, tq), geomdump._off_share(tris, target, Rq, tq)
                 if rq <= res + 0.1 and oq < 0.5 * off:
                     res, R, t, off = rq, Rq, tq, oq
@@ -623,7 +622,7 @@ def fit(objs: dict, target_tris: np.ndarray) -> tuple[np.ndarray, np.ndarray, fl
         if best is not None and best[1] <= geomdump.OFF_SHARE and (
                 best[1] < 0.5 * off or (best[1] <= off and best[0] < 0.7 * res)):
             res, _, R, t = best
-    return R, t, float(res)
+    return R, t, min(float(res), geomdump._lies_off(sample @ R.T, target, shell @ R.T, t))
 
 
 def _coverage(image: str, uvs: np.ndarray) -> float:
@@ -1038,8 +1037,8 @@ def _turn(o: Opened) -> None:
     if moved:
         _place_prints(o)
     shell = _shell(o.objs)
-    o.residual = float(geomdump._residual(shell[:: max(1, len(shell) // 600)],
-                                          geomdump.FaceMesh(o.target, np.zeros((len(o.target), 3, 2))), np.zeros(3)))
+    o.residual = geomdump._lies_off(shell[:: max(1, len(shell) // 600)],
+                                    geomdump.FaceMesh(o.target, np.zeros((len(o.target), 3, 2))), shell, np.zeros(3))
 
 
 def set_turn(o: Opened, by: float | None) -> None:

@@ -10736,7 +10736,7 @@ function revPanel() {
   $("revOrigBox").innerHTML = o.found
     ? `<div class="rnote muted" style="margin:0 0 6px">${o.hand ? "Named by hand." : `Found through ${esc(o.how)}.`}</div>`
       + kv([["Element", esc(o.element)], ["Mould (design)", esc(o.mould)], ["Decoration", esc(o.decoration)],
-            ["Lined up to", `<span class="${o.residual > 1 ? "bad" : ""}" title="Half of the mould's corners lie this near the tracker part or nearer">${o.residual} LDU</span>`]])
+            ["Lined up to", `<span class="${o.residual > 1 ? "bad" : ""}" title="Half of the corners lie this near the other part or nearer">${o.residual} LDU</span>`]])
       + (o.residual > 1 ? `<div class="rnote warn">The two do not lie well on each other: this may not be the same part.</div>` : "")
       + `<div class="rbtns" style="margin:6px 0"><button class="small" data-turn="-90" title="Turn LEGO's part a quarter to the left, seen from above, when it does not stand as the tracker part does. The print is compared again, and the turn is kept for this part">↺ 90°</button>
           <button class="small" data-turn="90" title="Turn LEGO's part a quarter to the right, seen from above. The print is compared again, and the turn is kept for this part">↻ 90°</button>

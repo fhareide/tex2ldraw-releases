@@ -181,14 +181,14 @@ def _fit(design: str, ldraw_part: str, root: str, search: bool,
     # Bounding-box centres lined up, then ICP.
     sample = shell[:: max(1, len(shell) // 600)]
     with progress.share(0.0, 0.1):
-        t = _icp(sample, target, (ld.min(0) + ld.max(0)) / 2 - (shell.min(0) + shell.max(0)) / 2, 12)
+        t = _slid(sample, target, shell, ld)
         res = _residual(sample, target, t)
     R = np.eye(3)
     if res > 0.5 or search:
         with progress.share(0.1, 1.0, f"Trying other ways to line it up with {ldraw_part}"):
             res2, R2, t2 = _searched(design, ldraw_part, root, tilt_x, mirror_x, turn)
         if res2 < 0.7 * res or search:
-            res, R, t = res2, R2, t2
+            res, R, t = res2, R2, _on_box(shell @ R2.T, ld, t2)
     elif not any(turn):
         # A part alike front and back but for one wall (a panel, 35323) fits the wrong way round
         # with the same median: most of its corners match either way. Its faces tell: where a
@@ -203,7 +203,7 @@ def _fit(design: str, ldraw_part: str, root: str, search: bool,
             for q in (2, 1, 3):
                 Rq = quarter_turns((0, q, 0))
                 pts = sample @ Rq.T
-                tq = _icp(pts, target, (ld.min(0) + ld.max(0)) / 2 - (pts.min(0) + pts.max(0)) / 2, 12)
+                tq = _slid(pts, target, shell @ Rq.T, ld)
                 rq = _residual(pts, target, tq)
                 oq = _off_share(tris, target, Rq, tq)
                 if rq > res + 0.1:
@@ -224,7 +224,8 @@ def _fit(design: str, ldraw_part: str, root: str, search: bool,
             if best is not None and best[1] <= OFF_SHARE and (
                     best[1] < 0.5 * off or (best[1] <= off and best[0] < 0.7 * res)):
                 res, _, R, t = best
-    return objs, R, t, float(res)
+    # what is told of the fit, not what chose it: the choices above are made by one measure
+    return objs, R, t, min(float(res), _lies_off(sample @ R.T, target, shell @ R.T, t))
 
 
 OFF_SHARE = 0.1  # of the original mesh's area off the LDraw part before turned fits are tried
@@ -260,7 +261,7 @@ def _stood(sample: np.ndarray, tris: np.ndarray, target: FaceMesh, ld: np.ndarra
         pts = sample @ R.T
         if np.abs(np.ptp(pts, axis=0) - size).max() > BOX_SLACK:
             continue
-        t = _icp(pts, target, (ld.min(0) + ld.max(0)) / 2 - (pts.min(0) + pts.max(0)) / 2, 12)
+        t = _slid(pts, target, tris.reshape(-1, 3) @ R.T, ld)
         got = (_residual(pts, target, t), _off_share(tris, target, R, t), R, t)
         if best is None or (round(got[1] / 0.05), got[0]) < (round(best[1] / 0.05), best[0]):
             best = got
@@ -378,13 +379,38 @@ def _search(sample: np.ndarray, target: FaceMesh, ld: np.ndarray):
     return best[0], best[2], best[3]
 
 
-def _icp(pts: np.ndarray, target: FaceMesh, t: np.ndarray, iters: int) -> np.ndarray:
+SAME_SIZE = 0.1  # LDU: two parts this alike in length along an axis have the same ends on it
+
+
+def _same_ends(pts: np.ndarray, ld: np.ndarray) -> np.ndarray:
+    """Per axis, whether the two parts are equally long on it."""
+    return np.abs(np.ptp(pts, axis=0) - np.ptp(ld, axis=0)) <= SAME_SIZE
+
+
+def _on_box(pts: np.ndarray, ld: np.ndarray, t: np.ndarray) -> np.ndarray:
+    """The offset t with the ends lined up on the axes where the two parts are equally long."""
+    return np.where(_same_ends(pts, ld), (ld.min(0) + ld.max(0)) / 2 - (pts.min(0) + pts.max(0)) / 2, t)
+
+
+def _slid(sample: np.ndarray, target: FaceMesh, pts: np.ndarray, ld: np.ndarray) -> np.ndarray:
+    """The offset of a part (pts, sample some of them) onto the LDraw part's surface: the boxes' middles
+    lined up, then ICP along the axes where the two differ in length. Where they are equally long
+    the box is right already, and ICP would only follow what differs inside: LEGO's 1 x 3 brick is
+    hollowed out another way than LDraw's, which pulled it 1.25 LDU down (issue #88)."""
+    middle = (ld.min(0) + ld.max(0)) / 2 - (pts.min(0) + pts.max(0)) / 2
+    return _icp(sample, target, middle, 12, ~_same_ends(pts, ld))
+
+
+def _icp(pts: np.ndarray, target: FaceMesh, t: np.ndarray, iters: int, free: np.ndarray | None = None) -> np.ndarray:
+    """free: the axes it may move along, all when None."""
     for _ in range(iters):
         q = _closest_points(pts + t, target)
         delta = q - (pts + t)
         d = np.linalg.norm(delta, axis=1)
         keep = d < max(np.percentile(d, 70), 1e-6)  # ignore geometry LDraw doesn't model
         step = np.median(delta[keep], axis=0)
+        if free is not None:
+            step = np.where(free, step, 0.0)
         t = t + step
         if np.linalg.norm(step) < 1e-3:
             break
@@ -393,6 +419,17 @@ def _icp(pts: np.ndarray, target: FaceMesh, t: np.ndarray, iters: int) -> np.nda
 
 def _residual(pts: np.ndarray, target: FaceMesh, t: np.ndarray) -> float:
     return float(np.median(np.linalg.norm(_closest_points(pts + t, target) - (pts + t), axis=1)))
+
+
+def _lies_off(sample: np.ndarray, target: FaceMesh, pts: np.ndarray, t: np.ndarray) -> float:
+    """_residual of a part (pts, sample some of them) placed at t. Of two parts of the same size, seen
+    from the LDraw part when that is nearer: LEGO's slope 3298 is hollowed out so differently that
+    most of its corners are on the inside, off a part it fits all round."""
+    off, ld = _residual(sample, target, t), target.tris.reshape(-1, 3)
+    if off > 0.5 and _same_ends(pts, ld).all():
+        tris = (pts + t).reshape(-1, 3, 3)
+        off = min(off, _residual(ld[:: max(1, len(ld) // 600)], FaceMesh(tris, np.zeros((len(tris), 3, 2))), np.zeros(3)))
+    return off
 
 
 class _TriIndex:

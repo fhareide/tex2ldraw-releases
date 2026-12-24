@@ -372,6 +372,29 @@ def test_fit_moves_the_mould_onto_the_part():
     assert res < 0.2 and np.allclose(R, np.eye(3)) and t == pytest.approx([-3.0, 2.0, -5.0], abs=0.2)
 
 
+def test_a_brick_hollowed_out_another_way_is_not_pulled_off_its_place(monkeypatch):
+    """LEGO's 1 x 3 brick has a thicker top than LDraw's and is the same size (issue #88): lined up by
+    where most of its corners lie, it sat 1.25 LDU too low, in Review and in Prints."""
+    def box(x, y0, y1, z):
+        c = np.array([[a, b, d] for a in (-x, x) for b in (y0, y1) for d in (-z, z)], float)
+        return [c[[a, b, d]] for q in ((0, 1, 3, 2), (4, 5, 7, 6), (0, 1, 5, 4), (2, 3, 7, 6), (0, 2, 6, 4), (1, 3, 7, 5))
+                for a, b, d in (q[:3], (q[0], q[2], q[3]))]
+    top = lambda y: review._split(np.array(box(26, y, y, 6)), np.arange(12), 8.0)[0]  # noqa: E731 - inside it
+    ldraw = np.concatenate([np.array(box(30, 0, 24, 10)), top(4.0)])
+    inside = top(5.25)
+    inside[..., 1] += 0.2 * np.sin(inside[..., 0])  # not all of it equally far off, as on a real part
+    lego = np.concatenate([np.array(box(30, 0, 24, 10)), inside]) + [20.0, -24.0, 0.0]
+    objs = {"Shell": geomdump.FaceMesh(lego, np.zeros((len(lego), 3, 2)))}
+    target, pts, ld = geomdump.FaceMesh(ldraw, np.zeros((len(ldraw), 3, 2))), lego.reshape(-1, 3), ldraw.reshape(-1, 3)
+    middle = (ld.min(0) + ld.max(0)) / 2 - (pts.min(0) + pts.max(0)) / 2
+    assert abs(geomdump._icp(pts, target, middle, 12)[1] - 24) > 0.5  # what it did
+    R, t, _ = review.fit(objs, ldraw)
+    assert np.allclose(R, np.eye(3)) and t == pytest.approx([-20.0, 24.0, 0.0], abs=0.01)
+    monkeypatch.setattr(geomdump, "_prepared", lambda *a, **k: (objs, pts, target, ld))
+    _, R, t, _ = geomdump._fit.__wrapped__("x", "x.dat", "", False, 0.0, False, (0, 0, 0))
+    assert np.allclose(R, np.eye(3)) and t == pytest.approx([-20.0, 24.0, 0.0], abs=0.01)
+
+
 def test_fit_of_a_part_with_more_on_it_than_the_mould(monkeypatch):
     """A torso with its arms and hands on (issue #70): the hands reach forward and down, so the
     middle of the part is not the middle of LEGO's mould, which is the torso alone."""
