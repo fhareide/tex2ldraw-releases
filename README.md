@@ -1,4 +1,4 @@
-# tex2ldraw
+# Tex2LDraw
 
 Converts decoration textures (PNG, transparent background) into LDraw
 pattern geometry: coloured triangles/quads on the part surface, snapped to
@@ -121,7 +121,7 @@ Download them from [Releases](../../releases/latest):
 
 - **Windows**: `tex2ldraw-<version>-windows.exe`. Double-click it. SmartScreen may warn
   about an unknown publisher: More info → Run anyway.
-- **macOS** (Apple silicon): `tex2ldraw-<version>-macos.dmg`. Open it and drag tex2ldraw
+- **macOS** (Apple silicon): `tex2ldraw-<version>-macos.dmg`. Open it and drag Tex2LDraw
   to Applications. The app is not signed by Apple, so the first start is
   blocked: open System Settings → Privacy & Security and click "Open Anyway",
   or run `xattr -dr com.apple.quarantine /Applications/tex2ldraw.app`.

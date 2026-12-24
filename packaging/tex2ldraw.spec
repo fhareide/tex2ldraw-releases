@@ -64,7 +64,8 @@ if sys.platform == "darwin":
     coll = COLLECT(exe, a.binaries, a.datas, bridge, name="tex2ldraw")
     app = BUNDLE(coll, name="tex2ldraw.app", bundle_identifier="no.hareide.tex2ldraw",
                  icon=os.path.join(SPECPATH, "icon.icns"),
-                 info_plist={"CFBundleShortVersionString": VERSION,
+                 info_plist={"CFBundleName": "Tex2LDraw", "CFBundleDisplayName": "Tex2LDraw",
+                             "CFBundleShortVersionString": VERSION,
                              "NSHighResolutionCapable": True})
 else:
     exe = EXE(pyz, a.scripts, a.binaries, a.datas, bridge, [], name="tex2ldraw",

@@ -932,7 +932,7 @@ class App:
             except OSError as e:  # offline, a file in use, …
                 errlog.error(e, "job", "update")
                 return {"failed": f"The new version could not be downloaded or put in place ({type(e).__name__}: {e})."}
-            job.update(total=0, label=f"Starting tex2ldraw {info['latest']}…")
+            job.update(total=0, label=f"Starting Tex2LDraw {info['latest']}…")
 
             def restart():
                 try:
@@ -959,7 +959,7 @@ class App:
         from .. import updates
         url = str(body.get("url") or "")
         if not updates.OURS.match(url):
-            raise ValueError("Only tex2ldraw's release pages open from here")
+            raise ValueError("Only Tex2LDraw's release pages open from here")
         webbrowser.open(url)
         return {"ok": True}
 
@@ -1533,7 +1533,7 @@ class App:
         """Rebuild a set ({sku, ldr}) as an LDraw model with set_model, in the background: {"job": id}
         to follow with /api/builder/job; the result is each file with its report. The folder is shown."""
         if not config.developer():
-            raise PermissionError("This copy of tex2ldraw can't save whole sets as LDraw models")
+            raise PermissionError("This copy of Tex2LDraw can't save whole sets as LDraw models")
         from .. import set_model
         sku = str(body.get("sku") or "").strip()
         flat = bool(body.get("ldr"))
@@ -3962,7 +3962,7 @@ def main(argv=None):
     from .. import partstudio  # where LDraw Part Studio finds this tex2ldraw
     import atexit
     atexit.register(partstudio.withdraw, partstudio.announce(srv.server_address[1]))
-    print(f"tex2ldraw UI on {url}  ({len(app._files)} textures; settings in {config.config_path()})", flush=True)
+    print(f"Tex2LDraw UI on {url}  ({len(app._files)} textures; settings in {config.config_path()})", flush=True)
     if a.window:
         from . import window
         threading.Thread(target=srv.serve_forever, daemon=True).start()

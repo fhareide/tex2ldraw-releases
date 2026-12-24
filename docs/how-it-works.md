@@ -1,4 +1,4 @@
-# How tex2ldraw works
+# How Tex2LDraw works
 
 Notes on the code for those who change it. See the [README](../README.md) for how to use it.
 

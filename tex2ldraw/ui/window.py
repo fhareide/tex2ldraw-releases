@@ -36,7 +36,7 @@ def _webview(url: str, app) -> bool:
         import webview
     except ImportError:
         return False
-    win = webview.create_window("tex2ldraw", url, width=1440, height=920, min_size=(960, 640))
+    win = webview.create_window("Tex2LDraw", url, width=1440, height=920, min_size=(960, 640))
     folder = webview.FileDialog.FOLDER if hasattr(webview, "FileDialog") else webview.FOLDER_DIALOG
     open_file = webview.FileDialog.OPEN if hasattr(webview, "FileDialog") else webview.OPEN_DIALOG
 
@@ -103,7 +103,7 @@ def _tk(url: str, app) -> None:
     from tkinter import filedialog, ttk
 
     root = tk.Tk()
-    root.title("tex2ldraw")
+    root.title("Tex2LDraw")
     try:  # the app's logo on the control window
         root.iconphoto(True, tk.PhotoImage(file=os.path.join(os.path.dirname(__file__), "static", "icon.png")))
     except tk.TclError:
@@ -111,13 +111,13 @@ def _tk(url: str, app) -> None:
     root.resizable(False, False)
     frame = ttk.Frame(root, padding=16)
     frame.pack()
-    ttk.Label(frame, text="tex2ldraw is running", font=("TkDefaultFont", 13, "bold")).pack(anchor="w")
+    ttk.Label(frame, text="Tex2LDraw is running", font=("TkDefaultFont", 13, "bold")).pack(anchor="w")
     ttk.Label(frame, text=f"The editor opens in your web browser at\n{url}").pack(anchor="w", pady=(4, 12))
     buttons = ttk.Frame(frame)
     buttons.pack(fill="x")
     ttk.Button(buttons, text="Open in browser", command=lambda: webbrowser.open(url)).pack(side="left")
     ttk.Button(buttons, text="Quit", command=root.destroy).pack(side="right")
-    ttk.Label(frame, text="Closing this window stops tex2ldraw.", foreground="gray").pack(anchor="w", pady=(12, 0))
+    ttk.Label(frame, text="Closing this window stops Tex2LDraw.", foreground="gray").pack(anchor="w", pady=(12, 0))
 
     requests: queue.Queue = queue.Queue()
 

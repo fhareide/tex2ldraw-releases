@@ -1,10 +1,10 @@
 # Credits
 
-tex2ldraw's own code is under the [MIT licence](LICENSE). It includes or builds on work by others:
+Tex2LDraw's own code is under the [MIT licence](LICENSE). It includes or builds on work by others:
 
 - **LDraw parts library**, by the LDraw.org community, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
   `tex2ldraw/data/lego_parts.json` and `flat_parts.json` hold lines and measures from its parts, some of them
-  changed. The library itself is not included. Parts made with tex2ldraw refer to its files, and what
+  changed. The library itself is not included. Parts made with Tex2LDraw refer to its files, and what
   they take over from a part of the library stays under the library's licence. LDraw is a trademark of the
   Estate of James Jessiman.
 - **[three.js](https://threejs.org)** r128, MIT, copyright 2010-2021 Three.js Authors
@@ -14,4 +14,4 @@ tex2ldraw's own code is under the [MIT licence](LICENSE). It includes or builds 
 - Python packages, each under its own licence: NumPy, SciPy, Pillow, OpenCV, Shapely, mapbox_earcut,
   ONNX Runtime, fontTools, keyring, truststore, pywebview, and PyInstaller for the packaged apps.
 
-LEGO is a trademark of the LEGO Group, which does not sponsor, authorize or endorse tex2ldraw.
+LEGO is a trademark of the LEGO Group, which does not sponsor, authorize or endorse Tex2LDraw.

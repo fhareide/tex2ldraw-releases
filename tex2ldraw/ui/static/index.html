@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>tex2ldraw</title>
+<title>Tex2LDraw</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <style>
 :root {
@@ -715,13 +715,13 @@ body.review #views, body.review #textView { display: none !important; }
 <body>
 
 <header id="topbar">
-  <span id="brand">tex2ldraw</span>
+  <span id="brand">Tex2LDraw</span>
   <span class="seg" id="modeSeg" title="Prints: convert printed parts. Parts: write a part LDraw lacks, plain, from LEGO's own mesh, cleaned up and with edge lines. Review: check a patterned part on the Parts Tracker against LEGO's own part">
     <button data-mode="prints" class="on">Prints</button><button data-mode="parts">Parts</button><button data-mode="review">Review</button></span>
   <button class="small" id="reportBtn" title="Make a zip with the error log and the piece you are working on, to send with a bug report">Report a problem</button>
   <button class="small" id="settingsBtn" title="LDraw library, LDD parts database and where parts are saved">⚙ Settings</button>
-  <button class="small" id="updBtn" style="display:none" title="A newer version of tex2ldraw is out: see what is new and download it"></button>
-  <span id="appVersion" title="The version of tex2ldraw">v{{VERSION}}</span>
+  <button class="small" id="updBtn" style="display:none" title="A newer version of Tex2LDraw is out: see what is new and download it"></button>
+  <span id="appVersion" title="The version of Tex2LDraw">v{{VERSION}}</span>
 </header>
 
 <aside>
@@ -1255,7 +1255,7 @@ body.review #views, body.review #textView { display: none !important; }
 
 <dialog id="updDlg">
   <form method="dialog">
-    <div class="hd" id="updTitle">A new version of tex2ldraw is out</div>
+    <div class="hd" id="updTitle">A new version of Tex2LDraw is out</div>
     <div class="bd">
       <div class="hint" id="updWhat"></div>
       <div id="updNotes"></div>
@@ -8716,7 +8716,7 @@ function updateStatus(j) {
   return [true, `You have the latest version (${j.current}).`];
 }
 function openUpdate(j) {
-  $("updTitle").textContent = `tex2ldraw ${j.latest} is out`;
+  $("updTitle").textContent = `Tex2LDraw ${j.latest} is out`;
   const size = j.size ? ` (${Math.round(j.size / 1e6)} MB)` : "";
   $("updWhat").textContent = `You have ${j.current}. ` + (j.download ? `Download: ${j.name}${size}.` : "Get it from the release page.");
   $("updNotes").textContent = j.notes || "No release notes.";
@@ -8725,8 +8725,8 @@ function openUpdate(j) {
   $("updNow").style.display = self ? "" : "none"; $("updNow").disabled = false;
   $("updGet").classList.toggle("primary", !self);
   $("updHint").textContent = self
-    ? `Update now downloads the new version, checks it, puts it in this one's place and starts tex2ldraw again; ${kept} Download gets the file in your browser instead.`
-    : `${j.why ? j.why + " " : ""}The download opens in your browser. Close tex2ldraw, then run the new version in its place; ${kept}`;
+    ? `Update now downloads the new version, checks it, puts it in this one's place and starts Tex2LDraw again; ${kept} Download gets the file in your browser instead.`
+    : `${j.why ? j.why + " " : ""}The download opens in your browser. Close Tex2LDraw, then run the new version in its place; ${kept}`;
   $("updMsg").textContent = ""; $("updMsg").className = "";
   $("updAuto").checked = !!j.auto;
   if (!$("updDlg").open) $("updDlg").showModal();
@@ -8746,10 +8746,10 @@ $("updNow").onclick = async () => {
   const msg = $("updMsg");
   $("updNow").disabled = true; msg.textContent = ""; msg.className = "";
   try {
-    const r = await runFetch({}, `to tex2ldraw ${U.info.latest}`, "/api/update/install", "Updating",
+    const r = await runFetch({}, `to Tex2LDraw ${U.info.latest}`, "/api/update/install", "Updating",
       "The new version is downloaded and checked, put in this one's place, and started.");
     if (r.failed) throw new Error(r.failed);
-    msg.textContent = `tex2ldraw ${r.version} is in place and starting; this window closes.`; msg.className = "ok";
+    msg.textContent = `Tex2LDraw ${r.version} is in place and starting; this window closes.`; msg.className = "ok";
   } catch (e) {
     $("updNow").disabled = false;
     msg.textContent = e.message === "Cancelled" ? "Cancelled: nothing was changed."
@@ -9375,7 +9375,7 @@ $("bModel").onclick = async () => {
   $("bModel").disabled = true;
   try {
     const r = await runFetch({ sku, ldr }, `set ${sku} as LDraw`, "/api/builder/model", "Saving",
-      "Read from the set's 3D instructions. Prints and stickers LDraw lacks are made by tex2ldraw (once; they are reused).");
+      "Read from the set's 3D instructions. Prints and stickers LDraw lacks are made by Tex2LDraw (once; they are reused).");
     const n = (f, k) => f.kinds[k] || 0;
     $("bMsg").textContent = r.files.map((f) => {
       const name = f.path.split(/[\\/]/).pop(), off = n(f, "missing") + n(f, "sticker-missing");
@@ -11059,7 +11059,7 @@ function partStudioButton(box, path) {
       if (r === "missing") {
         if (!confirm("LDraw Part Studio is not on this computer. Download it from GitHub (about 10 to 25 MB) and open the part in it?")) return;
         const j = await runFetch({ path }, "LDraw Part Studio", "/api/partstudio/install", "Downloading",
-                                 "The latest release, checked against GitHub's checksum and kept in tex2ldraw's settings folder.");
+                                 "The latest release, checked against GitHub's checksum and kept in Tex2LDraw's settings folder.");
         if (j.failed) { msg.textContent = j.failed; msg.style.color = "var(--bad)"; return; }
         r = j.result;
       }

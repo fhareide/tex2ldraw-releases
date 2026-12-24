@@ -132,17 +132,17 @@ def target(plat: str | None = None, exe: str | None = None, frozen: bool | None 
             up = os.path.dirname(app)
             app = "" if up == app else up
         if not app:
-            raise Refused("This tex2ldraw is not an app bundle, so it cannot update itself.")
+            raise Refused("This Tex2LDraw is not an app bundle, so it cannot update itself.")
         parts = app.replace("\\", "/")
-        move = "Move tex2ldraw to the Applications folder and start it from there; then it can update itself."
+        move = "Move Tex2LDraw to the Applications folder and start it from there; then it can update itself."
         if "/AppTranslocation/" in parts:  # Gatekeeper runs a just-downloaded app from a read-only copy
-            raise Refused("macOS is running tex2ldraw from a temporary copy. " + move)
+            raise Refused("macOS is running Tex2LDraw from a temporary copy. " + move)
         if parts.startswith("/Volumes/") or not _writable(os.path.dirname(app)):
-            raise Refused("tex2ldraw is running from a place it cannot change (the disk image, or a folder "
+            raise Refused("Tex2LDraw is running from a place it cannot change (the disk image, or a folder "
                           "you cannot write to). " + move)
         return app
     if not _writable(os.path.dirname(path)):
-        raise Refused(f"tex2ldraw cannot write to its own folder ({os.path.dirname(path)}), so it cannot "
+        raise Refused(f"Tex2LDraw cannot write to its own folder ({os.path.dirname(path)}), so it cannot "
                       "update itself there. Move it to a folder of your own, or download the new version.")
     return path
 
@@ -243,7 +243,7 @@ def _unpack_linux(archive: str, dest: str) -> None:
                     shutil.copyfileobj(src, f)
                 os.chmod(dest, 0o755)
                 return
-    raise ValueError("The download holds no tex2ldraw program.")
+    raise ValueError("The download holds no Tex2LDraw program.")
 
 
 def _unpack_macos(dmg: str, dest: str, run) -> None:
@@ -254,7 +254,7 @@ def _unpack_macos(dmg: str, dest: str, run) -> None:
     try:
         apps = [n for n in sorted(os.listdir(mount)) if n.lower().endswith(".app")]
         if not apps:
-            raise ValueError("The download holds no tex2ldraw app.")
+            raise ValueError("The download holds no Tex2LDraw app.")
         run(["ditto", os.path.join(mount, apps[0]), dest], check=True, capture_output=True)
     finally:
         run(["hdiutil", "detach", mount, "-force"], check=False, capture_output=True)

@@ -182,7 +182,7 @@ def test_linux_update_takes_the_program_out_of_the_archive(tmp_path):
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w:gz") as tar:
         tar.addfile(tarfile.TarInfo("README"), io.BytesIO(b""))
-    with pytest.raises(ValueError, match="no tex2ldraw"):
+    with pytest.raises(ValueError, match="no Tex2LDraw"):
         updates.install(info(buf.getvalue(), "linux-x86_64.tar.gz"), opener=serve(buf.getvalue()), **where)
     assert exe.read_bytes() == b"new linux program"
 

@@ -14,7 +14,7 @@ from .lego_model import Brick, Element, SheetBundle, StickerSheet
 
 class Unavailable(RuntimeError):
     def __init__(self, why: str = ""):
-        super().__init__("This copy of tex2ldraw can't fetch from LEGO's Builder app" + (f": {why}" if why else ""))
+        super().__init__("This copy of Tex2LDraw can't fetch from LEGO's Builder app" + (f": {why}" if why else ""))
 
 
 def _backend() -> lego_program.Program:
