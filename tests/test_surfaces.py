@@ -10,7 +10,8 @@ from tex2ldraw.score import mesh_check
 import os
 
 from tex2ldraw.geomdump import DEFAULT_GEOMDUMP
-from tex2ldraw.surfaces import HEAD_R, PROJECTIONS, SURFACES, surface_for
+from tex2ldraw.ldraw_lib import find_file, flatten_text
+from tex2ldraw.surfaces import HEAD_R, PROJECTIONS, SURFACES, head_base, head_lines, surface_for
 
 HAVE_DUMP = os.path.isfile(os.path.join(DEFAULT_GEOMDUMP, "OBJ", "3626.obj"))
 UV_NAMES = {"head-front": "1_0_VME_11003626_2DP_Front_1.png", "head-back": "1_0_VME_11003626_2DP_Back_1.png",
@@ -173,3 +174,26 @@ def test_head_types_use_their_own_subparts():
     assert sub(base_lines("3626c", {"back"}, head_type="28621"))[0] == r"s\28621s01.dat"  # and the plain front
     with pytest.raises(ValueError):
         base_lines("3626c", {"back"}, head_type="3626a")  # its only subpart has the back of the head
+
+
+@pytest.mark.skipif(not find_file("3626c.dat"), reason="needs the LDraw library")
+@pytest.mark.parametrize("sides,pieces", [
+    ({"front"}, []), ({"front", "back"}, []),
+    ({"front", "back"}, ["1 16 0 4 0 13 0 0 0 13 0 0 0 -13 1-8cyli.dat"])])
+@pytest.mark.parametrize("kind", ["3626b", "3626c", "28621"])
+def test_a_printed_head_has_the_plain_heads_conditional_lines_once(sides, pieces, kind):
+    def ends(cond):
+        return [tuple(sorted(tuple(np.round(p, 1) + 0.0) for p in line[:2])) for line in cond]
+    rest = head_base(sides, kind) + pieces  # pieces: a plain area written as a primitive
+    lines = head_lines(sides, rest)
+    assert lines[0].startswith("0 // ") and all(line.startswith("5 24 ") for line in lines[1:])
+    plain = set(ends(flatten_text(f"1 16 0 0 0 1 0 0 0 1 0 0 0 1 {kind}.dat").cond))
+    text = "\n".join(rest + lines)
+    assert plain <= set(ends(flatten_text(text).cond))
+    assert head_lines(sides, rest + lines) == []  # nothing left to add, so nothing twice
+    if pieces:
+        assert len(lines) < len(head_lines(sides, head_base(sides, kind)))
+
+
+def test_a_plain_side_gets_no_lines_of_its_own():
+    assert head_lines(set(), []) == []

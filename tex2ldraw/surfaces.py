@@ -540,6 +540,46 @@ def head_base(sides: set[str], head_type: str | None = None) -> list[str]:
     return [faceless] + ([] if "front" in sides else HEAD_FRONT_FACE)
 
 
+# The conditional lines of the plain head's front half, which is all the library's subpart has. The
+# head's other lines come with its subparts and its plain halves.
+HEAD_FRONT_LINES = _sub("3626bs05")
+
+
+@lru_cache(maxsize=1)
+def _head_front_lines() -> np.ndarray:
+    from . import ldraw_lib
+    try:
+        return ldraw_lib.flatten_text(HEAD_FRONT_LINES).cond
+    except OSError:  # no library
+        return np.zeros((0, 4, 3))
+
+
+def head_lines(sides: set[str], lines: list[str], half: list[str] = (), digits: int | None = None) -> list[str]:
+    """The plain head's conditional lines under the printed sides, whole as the plain head has
+    them and whatever the print's shapes are, without those that lines (the rest of the head:
+    its subparts and the primitives of plain areas) have already. half: the lines of a subpart
+    the head draws twice, the second time mirrored."""
+    from . import ldraw_lib
+    from .ldraw_out import _fmt, resolve_digits
+    front = _head_front_lines()
+    if not len(front):
+        _head_front_lines.cache_clear()  # a library may be set up later
+        return []
+    want = [front * s for s, side in (((1, 1, 1), "front"), ((-1, 1, -1), "back")) if side in sides]
+    if not want:
+        return []
+    have, twice = (ldraw_lib.flatten_text("\n".join(l for l in ls if l[:2] in ("1 ", "5 "))).cond for ls in (lines, half))
+    have = np.concatenate([have, twice, twice * (-1, 1, 1)])
+    digits, out = resolve_digits(digits), []
+    for line in np.concatenate(want):
+        turned = [line[list(p)] for p in ((0, 1, 2, 3), (1, 0, 2, 3), (0, 1, 3, 2), (1, 0, 3, 2))]
+        if len(have) and min(np.abs(have - t).max((1, 2)).min() for t in turned) < 0.02:
+            continue
+        have = np.concatenate([have, line[None]])  # both sides have the lines where they meet
+        out.append("5 24 " + " ".join(_fmt(v, digits) for v in line.ravel()))
+    return ["0 // Conditional lines of the plain head"] + out if out else []
+
+
 HEAD_BASE = {"front": head_base({"front"}), "back": head_base({"back"}), "both": head_base({"front", "back"})}
 
 

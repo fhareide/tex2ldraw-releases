@@ -1221,7 +1221,7 @@ body.nl #vecBar.pick { max-height: 32px; overflow: hidden; align-content: flex-s
       <button type="button" class="small" id="hdrAddHist">Add a history line for today</button>
     </details>
     <label class="row"><input id="useMain" type="checkbox"> Write one colour as 16 (part colour)</label>
-    <label class="row" title="Type 5 lines on the edges where the print follows a curve, so it shades smoothly in LDView. Off by default: LDraw's printed parts have only the conditional lines of the plain part under the print"><input id="condOut" type="checkbox"> Conditional lines on curved prints</label>
+    <label class="row" title="Type 5 lines on the edges where the print follows a curve, so it shades smoothly in LDView. Off by default: the part then has the conditional lines of the plain part under the print, as LDraw's printed parts do"><input id="condOut" type="checkbox"> Conditional lines on curved prints</label>
     <label class="row" title="Prints on flat faces (tiles, slopes, a part's flat sides) and stickers, flat or bent: the print is also written as a picture (LDraw's TEXMAP), saved in a textures folder beside the part. A bent sticker gets the picture on each flat stretch of its part. Prints that follow a curve have none. A program that shows textures draws the picture; any other draws the faces, which stay in the file as the fallback. Off by default: not every program shows textures, and the part is then two files."><input id="texmapOut" type="checkbox"> Texture (TEXMAP) with the faces as fallback</label>
     <label class="row" title="On curved parts: print corners closer than the reach below to the part's own edges and corners go onto them, and flat pairs of triangles of one colour are written as quads. Turn it off for the faces exactly as the print was cut."><input id="cleanCorners" type="checkbox" checked> Clean up corners at the part's edges</label>
     <div class="sl" id="cleanReachRow" title="How far (LDU) a print corner may move onto the part's edge or corner beside it. Lower it if thin lines along the part's edges come out jagged; at 0.02 only corners a hair apart are merged."><div class="top"><span>Clean-up reach</span><b id="cleanReachV"></b></div>
@@ -1923,7 +1923,7 @@ const NL_HELP = {
   mirrorSideRow: ["", "", "Uses the print on one side of the part for the other side too, drawn from one subpart. The outlines on the other side are not used.", "Good for a pair of boots or paws."],
   "^cleanCorners": ["", "", "On curved parts, moves print corners that nearly touch the part's own edges onto them, and joins flat pairs of triangles.", "Turn it off to get the faces exactly as they were cut."],
   cleanReachRow: ["", "", "How far a corner may move onto an edge, in LDU.", "Lower it when thin lines along the part's edges look jagged."],
-  "^condOut": ["", "", "Makes prints on curved surfaces shade smoothly in LDView (type 5 lines). LDraw's own printed parts don't have them."],
+  "^condOut": ["", "", "Adds type 5 lines on every edge where the print follows a curve. Without it, the file has the plain part's own, as LDraw's printed parts do."],
   "^texmapOut": ["Save the print as a texture too", "Texture (TEXMAP) with the faces as fallback", "Also saves the print as a picture (TEXMAP) beside the part, for flat faces and stickers. Programs without textures still show the faces.", "The part is then two files, so keep them together."],
   "^useMain": ["Write one colour as 16", "Write one colour as 16 (part colour)", "Lets one colour of the print follow the colour of the part."],
   "^digits": ["", "", "How exactly points are written. LDraw uses 3. The app remembers it for every part.", "Use 4 or 5 when fine prints on curved parts show cracks."],
@@ -7246,6 +7246,22 @@ function smoothNormals(pos, opt) {
       ang[t * 3 + k] = Math.acos(Math.max(-1, Math.min(1, (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (len(a) * len(b)))));
     }
   }
+  // A print cuts the part's faces up, and its conditional lines stay whole: an edge that is only a
+  // piece of one counts as on it. ends: per line, the edges with a face of their own (ghosts below)
+  const onLine = (a, b) => {
+    const C = opt.cond;
+    for (let i = 0; C && i < C.length; i += 12) {
+      const dx = C[i + 3] - C[i], dy = C[i + 4] - C[i + 1], dz = C[i + 5] - C[i + 2], L2 = dx * dx + dy * dy + dz * dz;
+      const at = (c) => {  // how far along the line, or null when beside it
+        const x = pos[c * 3] - C[i], y = pos[c * 3 + 1] - C[i + 1], z = pos[c * 3 + 2] - C[i + 2], s = (x * dx + y * dy + z * dz) / L2;
+        const ex = x - s * dx, ey = y - s * dy, ez = z - s * dz;
+        return ex * ex + ey * ey + ez * ez < 4e-4 && s > -0.02 && s < 1.02 ? s : null;
+      };
+      const s = at(a); if (s === null) continue;
+      const e = at(b); if (e !== null) return [i, s, e];
+    }
+    return null;
+  };
   const parent = new Int32Array(n * 3).map((_, i) => i);
   const find = (x) => { while (parent[x] !== x) x = parent[x] = parent[parent[x]]; return x; };
   const join = (a, b) => { a = find(a); b = find(b); if (a !== b) parent[a] = b; };
@@ -7258,16 +7274,34 @@ function smoothNormals(pos, opt) {
     l.push(t * 3 + k, t * 3 + (k + 1) % 3);
   }
   const condCos = Math.cos(opt.condAngle * Math.PI / 180), flatCos = Math.cos(opt.flatAngle * Math.PI / 180);
+  const dot = (t1, t2) => fn[t1 * 3] * fn[t2 * 3] + fn[t1 * 3 + 1] * fn[t2 * 3 + 1] + fn[t1 * 3 + 2] * fn[t2 * 3 + 2];
+  const ends = new Map();
   for (const [ek, l] of edges) {
-    if (hard.has(ek) || l.length < 4) continue;
+    if (hard.has(ek)) continue;
+    if (l.length < 4 || !soft.has(ek) && dot((l[0] / 3) | 0, (l[2] / 3) | 0) < flatCos) {
+      const on = onLine(l[0], l[1]);
+      if (on) { soft.add(ek); if (l.length < 4) { if (!ends.has(on[0])) ends.set(on[0], []); ends.get(on[0]).push({ t: (l[0] / 3) | 0, c: [l[0], l[1]], s: [on[1], on[2]] }); } }
+    }
+    if (l.length < 4) continue;
     const limit = soft.has(ek) ? condCos : flatCos;
     for (let i = 0; i < l.length; i += 2) for (let j = i + 2; j < l.length; j += 2) {
       const t1 = (l[i] / 3) | 0, t2 = (l[j] / 3) | 0;
-      const d = fn[t1 * 3] * fn[t2 * 3] + fn[t1 * 3 + 1] * fn[t2 * 3 + 1] + fn[t1 * 3 + 2] * fn[t2 * 3 + 2];
-      if (d < limit) continue;
+      if (dot(t1, t2) < limit) continue;
       // join the corners that sit on the same vertex
       if (ids[l[i]] === ids[l[j]]) { join(l[i], l[j]); join(l[i + 1], l[j + 1]); }
       else { join(l[i], l[j + 1]); join(l[i + 1], l[j]); }
+    }
+  }
+  // Along a line where the two sides are cut in different places: they join where their corners
+  // meet, and a corner on the middle of the other side's edge (a ghost) is shaded as that edge is there
+  const ghosts = [];
+  for (const l of ends.values()) for (const p of l) for (const q of l) {
+    if (p === q || dot(p.t, q.t) < condCos || dot(p.t, q.t) > flatCos) continue;
+    const a = Math.min(...q.s), b = Math.max(...q.s);
+    if (Math.min(b, Math.max(...p.s)) - Math.max(a, Math.min(...p.s)) < 1e-3) continue;  // no stretch in common
+    for (const i of [0, 1]) {
+      const k = ids[p.c[i]] === ids[q.c[0]] ? 0 : ids[p.c[i]] === ids[q.c[1]] ? 1 : -1, s = (p.s[i] - q.s[0]) / (q.s[1] - q.s[0]);
+      if (k >= 0) join(p.c[i], q.c[k]); else if (s > 0 && s < 1) ghosts.push([p.c[i], q.c[0], q.c[1], s]);
     }
   }
   const acc = new Float32Array(n * 9);
@@ -7275,6 +7309,8 @@ function smoothNormals(pos, opt) {
     const r = find(c), t = (c / 3) | 0, w = ang[c];
     acc[r * 3] += fn[t * 3] * w; acc[r * 3 + 1] += fn[t * 3 + 1] * w; acc[r * 3 + 2] += fn[t * 3 + 2] * w;
   }
+  const unit = (r) => { const l = len([acc[r * 3], acc[r * 3 + 1], acc[r * 3 + 2]]); return [0, 1, 2].map((k) => acc[r * 3 + k] / l); };
+  for (const [c, a, b, s] of ghosts) { const A = unit(find(a)), B = unit(find(b)), r = find(c); for (let k = 0; k < 3; k++) acc[r * 3 + k] = A[k] * (1 - s) + B[k] * s; }
   const out = new Float32Array(n * 9);
   for (let c = 0; c < n * 3; c++) {
     const r = find(c), l = len([acc[r * 3], acc[r * 3 + 1], acc[r * 3 + 2]]);

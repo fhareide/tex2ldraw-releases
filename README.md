@@ -261,9 +261,10 @@ automatically. Switch between them with the face buttons (each keeps its
 own colour changes and placement) and save them into one part.
 
 When saving a curved part (heads, legs, ...), **Conditional lines on curved
-prints** (on by default) adds type 5 lines on the edges where the print
-follows a curve, so it shades smoothly in LDView like official patterns
-(`--no-cond-lines` on the command line leaves them out).
+prints** (off by default; `--cond-lines` on the command line) adds type 5
+lines on every edge where the print follows a curve. Without it, the part has
+the conditional lines of the plain part under the print, as LDraw's printed
+parts do.
 
 **Placement** moves the print on the part (Move right / Move down, in % of
 the texture; the arrow pad nudges by 0.2%, or 1% with Shift) and scales it

@@ -20,7 +20,7 @@ from . import config, lego_parts, plain, stickers, symmetry
 from .pipeline import Options, convert
 from .prims import RESOLUTIONS
 from .score import color_error, mesh_check, render
-from .surfaces import PART_TITLES, PROJECTIONS, SURFACES, base_lines, part_for_surface, surface_for
+from .surfaces import PART_TITLES, PROJECTIONS, SURFACES, base_lines, head_lines, part_for_surface, surface_for
 
 
 def _size(s: str) -> tuple[float, float]:
@@ -271,8 +271,11 @@ def _run_surface(a: argparse.Namespace, opt: Options, t0: float) -> dict:
     out = a.output or os.path.splitext(a.image)[0] + ".dat"
     sides = {s.split("-")[1] for _, s in jobs}
     title = a.title or f"{PART_TITLES.get(part, part)} with Pattern"
+    base = lego_parts.without(base_lines(part, sides), drop)
+    if part == "3626c" and not a.cond_lines:
+        base += head_lines(sides, base + [l for _, fl in groups for l in fl], [l for _, fl in sub_groups for l in fl])
     if sub_groups:
-        text, _, sub = symmetry.part_files(sub_groups, groups, base_lines(part, sides), name=os.path.basename(out),
+        text, _, sub = symmetry.part_files(sub_groups, groups, base, name=os.path.basename(out),
                                            header=PartHeader(author=a.author), title=title,
                                            cond_lines=a.cond_lines and not a.no_cond_lines, out_dir=os.path.dirname(os.path.abspath(out)))
         symmetry.write_files(os.path.dirname(os.path.abspath(out)),
@@ -280,7 +283,7 @@ def _run_surface(a: argparse.Namespace, opt: Options, t0: float) -> dict:
         stats["also"] = [sub["name"]]
     else:
         write_part(out, groups, title=title, name=os.path.basename(out),
-                   author=a.author, base_lines=lego_parts.without(base_lines(part, sides), drop), cond_lines=a.cond_lines and not a.no_cond_lines)
+                   author=a.author, base_lines=base, cond_lines=a.cond_lines and not a.no_cond_lines)
     return {"output": out, "seconds": round(time.time() - t0, 2), **stats}
 
 

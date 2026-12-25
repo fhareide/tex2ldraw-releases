@@ -41,7 +41,7 @@ from ..score import mesh_check
 from ..upscale import mode as upscale_mode
 from .. import text as text_mod
 from .. import lego_parts, surfaces
-from ..surfaces import CURVED_PARTS, PART_TITLES, base_lines, part_for_surface, surface_for
+from ..surfaces import CURVED_PARTS, PART_TITLES, base_lines, head_lines, part_for_surface, surface_for
 
 STATIC = os.path.join(os.path.dirname(__file__), "static")
 
@@ -2650,6 +2650,9 @@ class App:
                 groups = [(label, stay) for label, _, stay in halves if stay] if sub_groups else groups
             if mould:
                 base = (base or []) + self._mould_edges(part, colors, body)
+            if part == "3626c" and not body.get("cond_lines"):
+                base = (base or []) + head_lines(sides, (base or []) + [l for _, lines in groups for l in lines],
+                                                 [l for _, lines in sub_groups for l in lines])
         elif body.get("surface") == "sticker":
             path, opt, q, res, pad = self._result(body)
             info = stickers.find(path)
