@@ -1,36 +1,16 @@
-"""The new layout's previous and next part: the page's own code, run in Node (skipped where there is none)."""
-import json
+"""The new layout has a place for everything the old one has."""
 import os
 import re
-import shutil
-import subprocess
-
-import pytest
 
 PAGE = os.path.join(os.path.dirname(__file__), "..", "tex2ldraw", "ui", "static", "index.html")
-NODE = shutil.which("node")
 
 
-def step(items, key, by):
-    if not NODE:
-        pytest.skip("needs Node")
+def test_every_tool_has_one_place_in_the_new_layout():
     with open(PAGE, encoding="utf-8") as f:
-        code = re.search(r"^function nlStep\(.*?^}$", f.read(), re.M | re.S).group(0)
-    done = subprocess.run([NODE, "-"], input=f"{code}\nconst to = nlStep({json.dumps(items)}, {json.dumps(key)}, {by});\nconsole.log(to ? to.key : '');",
-                          capture_output=True, text=True, timeout=60)
-    assert done.returncode == 0, done.stderr
-    return done.stdout.strip()
-
-
-ITEMS = [{"key": "a", "textures": [1], "state": "todo"}, {"key": "b", "textures": [], "state": "todo"},
-         {"key": "c", "textures": [1], "state": "skipped"}, {"key": "d", "textures": [1], "state": "done"}]
-
-
-def test_next_part_passes_the_ones_with_nothing_to_open():
-    assert step(ITEMS, "a", 1) == "d"
-    assert step(ITEMS, "d", -1) == "a"
-
-
-def test_there_is_none_at_the_ends_or_with_no_part_open():
-    assert step(ITEMS, "d", 1) == "" and step(ITEMS, "a", -1) == ""
-    assert step(ITEMS, None, 1) == ""
+        page = f.read()
+    tools = page[page.index('<span id="vecTools"'):page.index('<label class="row" id="fadeRow"')]
+    ids = re.findall(r'<(?:button|input|span)[^>]*? id="(\w+)"', tools)
+    ids = [i for i in ids if i not in ("vecTools", "vecFill")] + ["fillRow"]  # its label goes, with the tick in it
+    new = page[page.index("const NL_GROUPS = ["):page.index("$(\"nlStrip\").innerHTML")]
+    assert len(ids) > 30
+    assert {i: new.count(f'"{i}"') for i in ids} == {i: 1 for i in ids}

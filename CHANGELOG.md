@@ -6,7 +6,9 @@ downloading the app.
 
 ## Unreleased
 
-- New: a preview of a new layout for Prints, off until you tick **Try the new layout in Prints** in Settings. So far, your sets and parts and the print's settings can be folded away, so the picture gets more room, and there are buttons for the previous and next part. In windows less than 1400 pixels wide the list opens over the picture. The tools and settings are where they were; they move in later versions.
+- New: a preview of a new layout for Prints, off until you tick **Try the new layout in Prints** in Settings. So far, your sets and parts and the print's settings can be hidden with the buttons at each end of the top bar, so the picture gets more room. In windows less than 1400 pixels wide the list opens over the picture. The Vectors tools are in a strip beside the picture, in seven groups, and what the view shows is in a **Show** menu. Editing the outlines on the part is a view of its own, **Edit in 3D**, in place of the **Vector overlay** tick, and **Blend** is on the picture. In 3D, a view cube in the bottom left takes the place of the Front, Back, Left, Top and 3/4 buttons: click a side, an edge or a corner, or drag it. The settings are where they were; they move in a later version.
+- Fixed: the Vectors tools were missing in 3D with **Vector overlay** on, after a visit to Parts or Review.
+- The **⋯** button on a part's picture is smaller and shows after a moment, so it is harder to click by mistake. Right-clicking a part or a project opens the same menu.
 
 ## 0.36.0
 

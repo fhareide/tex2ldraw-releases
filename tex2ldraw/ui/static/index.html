@@ -93,8 +93,11 @@ label.row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
 .pcell .warn { position: absolute; left: 3px; bottom: 3px; width: 16px; height: 16px; border-radius: 50%; background: #e0a100; color: #1b1b1b; font-size: 11px; line-height: 16px; font-weight: 700; }
 .pcell .im .near { position: absolute; left: 3px; top: 3px; max-width: calc(100% - 6px); overflow: hidden; text-overflow: ellipsis; padding: 0 5px; border-radius: 999px; font-size: 9px; line-height: 14px; }
 .pcell.sel { border-color: var(--accent); background: var(--accent-weak); }
-.pcell .dots { position: absolute; right: 4px; top: 4px; opacity: 0; background: var(--panel); }
-.pcell:hover .dots, .pcell.sel .dots, .pcell .dots:focus-visible, .pcell .dots.on { opacity: 1; }
+/* small, and there only after a moment, so a click on the picture opens the part (a right-click opens the menu too) */
+.pcell .dots { position: absolute; right: 2px; top: 2px; width: 22px; height: 16px; font-size: 11px; border-radius: 0 5px 0 5px; visibility: hidden; background: var(--panel); }
+.pcell .dots:hover { background: var(--line); }
+.pcell:hover .dots { visibility: visible; transition: visibility 0s .4s; }
+.pcell:focus-visible .dots, .pcell .dots:focus-visible, .pcell .dots.on { visibility: visible; transition: none; }
 .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
 .scard { position: relative; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--bg); cursor: pointer; min-width: 0; }
 .scard:hover { border-color: var(--accent); }
@@ -728,42 +731,90 @@ body.review #views, body.review #textView { display: none !important; }
 #revRight .rpick input { width: 100%; box-sizing: border-box; }
 #revRight .rpick label { font-size: 12px; }
 
-/* The new layout (a preview, chosen in Settings; see NL in the script), in Prints only: the list of sets and parts
+/* The new layout (a preview, chosen in Settings; see NL in the script): body.nl, in Prints only. The list of sets and parts
    and the print's settings fold away. body.wide: there is room for the list beside the picture; else it opens over it. */
-.nl-only, .nlhd { display: none; }
-body.nl:not(.plain):not(.review) { --list: 0px; --set: 340px; grid-template-columns: var(--list) minmax(0, 1fr) var(--set); }
-body.nl:not(.plain):not(.review) > main { grid-column: 2; grid-row: 2; }
-body.nl:not(.plain):not(.review) > #setAside { grid-column: 3; grid-row: 2; }
-body.nl:not(.plain):not(.review) > #listAside { display: none; grid-row: 2; }
-body.nl.wide.listdock:not(.plain):not(.review) { --list: 300px; }
-body.nl.wide.listdock:not(.plain):not(.review) > #listAside { display: flex; grid-column: 1; }
-body.nl.listover:not(.wide):not(.plain):not(.review) > #listAside { display: flex; grid-column: 1 / -1; justify-self: start; width: 300px; z-index: 9; box-shadow: 0 0 24px #0008; }
-body.nl:not(.plain):not(.review) .nl-only { display: flex; gap: 6px; align-items: center; min-width: 0; max-width: calc(50% - 215px); }
-#nlName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 1250px) { #nlName { display: none; } }
-@media (max-width: 1099px) { body.nl:not(.plain):not(.review) { --set: 320px; } }
-body.nl .nlhd { display: flex; align-items: center; gap: 8px; padding: 8px 14px; position: sticky; top: 0; z-index: 4; background: var(--panel); border-bottom: 1px solid var(--line); }
-.nlhd b { flex: 1; }
-body.nl.setfold:not(.plain):not(.review) { --set: 44px; }
-body.nl.setfold #setAside > :not(.nlhd) { display: none !important; }
-body.nl.setfold .nlhd { flex-direction: column; padding: 8px 0; border-bottom: 0; }
-body.nl.setfold .nlhd b { order: 1; writing-mode: vertical-rl; white-space: nowrap; }
+.nl-side, #nlName { display: none; }
+body.nl { --list: 0px; --set: 340px; grid-template-columns: var(--list) minmax(0, 1fr) var(--set); }
+body.nl > main { grid-column: 2; grid-row: 2; }
+body.nl > #setAside { grid-column: 3; grid-row: 2; }
+body.nl > #listAside { display: none; grid-row: 2; }
+body.nl.wide.listdock { --list: 300px; }
+body.nl.wide.listdock > #listAside { display: flex; grid-column: 1; }
+body.nl.listover:not(.wide) > #listAside { display: flex; grid-column: 1 / -1; justify-self: start; width: 300px; z-index: 9; box-shadow: 0 0 24px #0008; }
+body.nl .nl-side { display: grid; place-items: center; padding: 3px 5px; border-color: transparent; background: none; }
+body.nl .nl-side:hover { background: var(--accent-weak); }
+.nl-side svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.4; }
+.nl-side .pane { stroke: none; } .nl-side[aria-expanded=true] .pane { fill: currentColor; opacity: .5; }
+body.nl #nlName { display: block; max-width: calc(50% - 260px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 1250px) { body.nl #nlName { display: none; } }
+@media (max-width: 1099px) { body.nl { --set: 320px; } }
+body.nl.setfold { --set: 0px; }
+body.nl.setfold > #setAside { display: none; }
+/* its tools: a strip beside the picture, a group's tools opening from it; the view options in the Show menu */
+#nlStrip, #nlTools, #nlMenu, #nlEdit, #nlView, #nlShowBtn { display: none; }
+body.nl > main { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; position: relative; }
+body.nl > main > .toolbar { grid-column: 1 / -1; grid-row: 1; padding: 6px 12px; }
+body.nl #errRow { grid-column: 2; grid-row: 3; align-self: start; z-index: 6; height: auto; min-height: 0; pointer-events: none; } body.nl #err { pointer-events: auto; background: var(--panel); }
+body.nl #stage { grid-column: 2; grid-row: 3; }
+body.nl #vecBarRow { grid-column: 1 / -1; grid-row: 4; }
+body.nl #vecTools, body.nl #paint3d { display: none !important; }
+body.nl.editing #nlStrip { display: flex; flex-direction: column; gap: 2px; grid-column: 1; grid-row: 3; width: 60px; padding: 4px; box-sizing: border-box; overflow-y: auto; background: var(--panel); border-right: 1px solid var(--line); }
+#nlStrip button { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 0; border-color: transparent; background: none; font-size: 11px; flex: none; }
+#nlStrip svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+#nlStrip button:hover { background: var(--accent-weak); }
+#nlStrip button.dim { color: var(--muted); } #nlStrip button.dim svg { opacity: .55; }
+#nlStrip button.on, #nlStrip button[aria-expanded=true] { color: var(--accent); background: var(--accent-weak); }
+#nlStrip #vecKeys { margin-top: auto; padding: 4px 0; }
+body.nl.editing #nlTools.on { display: block; position: absolute; z-index: 7; width: 176px; max-height: calc(100% - 90px); overflow: auto; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 28px rgba(0,0,0,.25); }
+#nlTools b { display: block; padding: 2px 6px 4px; font-size: 12px; }
+#nlTools .grp { display: none; } #nlTools .grp.on { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; border: 0; padding: 0; } #nlTools .grp b { flex: 1 1 100%; }
+#nlTools .grp button { display: flex; flex: 1 1 100%; justify-content: space-between; padding: 5px 8px; font-size: 13px; border-color: transparent; background: none; }
+#nlTools .grp button:hover:not(:disabled) { background: var(--accent-weak); }
+#nlTools .grp button.on { color: var(--accent); }
+#nlTools .grp #vecFindMesh { flex: 1 1 90px; white-space: nowrap; }
+:is(#nlTools, #nlEdit) button:disabled { opacity: .4; cursor: default; }
+#nlTools .k { font: 11px ui-monospace, Consolas, monospace; color: var(--muted); }
+body.nl.editing #nlEdit { display: inline-flex; gap: 4px; }
+#nlEdit #vecUndo, #nlEdit #vecRedo { font-size: 0; } #nlEdit #vecUndo::before { content: "↶"; font-size: 15px; } #nlEdit #vecRedo::before { content: "↷"; font-size: 15px; }
+#viewSeg [data-v=edit3d] { display: none; } body.nl #viewSeg [data-v=edit3d] { display: block; } body.nl #outlRow { display: none !important; }
+body.nl #viewSeg button { padding: 6px 9px; }
+body.nl #fade { width: 80px; }
+body.nl #nlBlend { grid-column: 2; grid-row: 3; align-self: end; justify-self: end; z-index: 5; margin: 8px; }
+body.nl #nlBlend #fadeRow { margin: 0 !important; padding: 3px 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; } body.nl #view3d.m-overlay #cap3d { right: 170px; }
+body.nl.nlnarrow #viewSeg { display: none; } body.nl.nlnarrow #nlView { display: block; width: auto; }
+body.nl > main > .toolbar { padding-right: 88px; }
+body.nl #nlShowBtn { display: block; position: absolute; right: 12px; top: 8px; }
+/* the view cube, in place of the Front, Back... buttons: click a side, an edge or a corner, or drag it */
+#nlCube { display: none; } body.nl #camSeg { display: none !important; }
+body.nl #nlCube { display: block; position: absolute; left: 10px; bottom: 10px; z-index: 3; width: 88px; height: 88px; perspective: 400px; cursor: grab; touch-action: none; }
+#nlCube .cube { position: absolute; left: 16px; top: 16px; width: 56px; height: 56px; transform-style: preserve-3d; }
+#nlCube .face { position: absolute; inset: 0; display: grid; grid-template: 9px 1fr 9px / 9px 1fr 9px; backface-visibility: hidden; background: var(--panel); border: 1px solid var(--muted); box-sizing: border-box; font-size: 10px; font-weight: 600; }
+#nlCube .face button { all: unset; cursor: pointer; display: grid; place-items: center; min-width: 0; }
+#nlCube .face button:is(:hover, :focus-visible) { background: var(--accent); color: var(--panel); }
+#nlHome { position: absolute; left: 0; top: 0; width: 22px; height: 22px; padding: 0; display: grid; place-items: center; border-color: transparent; background: none; color: var(--muted); }
+#nlHome:hover { color: var(--text); background: var(--accent-weak); } #nlHome svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+body.nl #view3d:not(.m-orig) #cap3d, body.nl #view3d.m-orig #cap3dB { left: 108px; }
+body.nl #nlMenu.on { display: flex; flex-direction: column; gap: 4px; position: absolute; right: 12px; z-index: 8; min-width: 210px; padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 28px rgba(0,0,0,.25); }
+#nlMenu #colour16Row { flex-wrap: wrap; margin: 4px 6px !important; }
+body.nl #nlState { grid-column: 2; grid-row: 3; align-self: end; justify-self: start; z-index: 5; margin: 8px; max-width: min(340px, 60%); }
+#nlState .vstate { display: none; } body.nl.nl3d #nlState { align-self: start; margin: 48px 24px 0; } body.nl.nlsplit #nlState { max-width: calc(50% - 24px); }
+body.nl.editing #nlState .vstate { display: inline-flex; flex-wrap: wrap; padding: 4px 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+body.nl #vecBar.pick { max-height: 32px; overflow: hidden; align-content: flex-start; row-gap: 10px; } body.nl #vecBar.pick .lb { order: -2; } body.nl #vecBar.pick .end { order: -1; margin-left: 0; }
 </style>
 </head>
 <body>
 
 <header id="topbar">
+  <button type="button" class="nl-side" id="nlList" aria-controls="listAside" aria-label="Sets and parts"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="pane" d="M3 5.5A1.5 1.5 0 0 1 4.500 4H8v12H4.500A1.5 1.5 0 0 1 3 14.500Z"/><rect x="3" y="4" width="14" height="12" rx="1.500"/><path d="M8 4v12"/></svg></button>
   <span id="brand">Tex2LDraw</span>
-  <span class="nl-only">
-    <button type="button" class="small" id="nlList" aria-controls="listAside" title="Show or hide your sets and parts" style="white-space:nowrap">☰ Sets and parts</button>
-    <button type="button" class="small" id="nlPrev" aria-label="Previous part">‹</button><button type="button" class="small" id="nlNext" aria-label="Next part">›</button>
-    <span class="muted" id="nlName"></span></span>
+  <span class="muted" id="nlName"></span>
   <span class="seg" id="modeSeg" title="Prints: convert printed parts. Parts: write a part LDraw lacks, plain, from LEGO's own mesh, cleaned up and with edge lines. Review: check a patterned part on the Parts Tracker against LEGO's own part">
     <button data-mode="prints" class="on">Prints</button><button data-mode="parts">Parts</button><button data-mode="review">Review</button></span>
   <button class="small" id="reportBtn" title="Make a zip with the error log and the piece you are working on, to send with a bug report">Report a problem</button>
   <button class="small" id="settingsBtn" title="LDraw library, LDD parts database and where parts are saved">⚙ Settings</button>
   <button class="small" id="updBtn" style="display:none" title="A newer version of Tex2LDraw is out: see what is new and download it"></button>
   <span id="appVersion" title="The version of Tex2LDraw">v{{VERSION}}</span>
+  <button type="button" class="nl-side" id="nlFold" aria-controls="setAside" aria-label="Print settings"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="pane" d="M12 4h3.500A1.5 1.5 0 0 1 17 5.500v9a1.5 1.5 0 0 1-1.500 1.500H12Z"/><rect x="3" y="4" width="14" height="12" rx="1.500"/><path d="M12 4v12"/></svg></button>
 </header>
 
 <aside id="listAside">
@@ -801,15 +852,18 @@ body.nl.setfold .nlhd b { order: 1; writing-mode: vertical-rl; white-space: nowr
 
 <main>
   <div class="toolbar">
+    <select id="nlView" aria-label="View"></select>
     <div class="seg" id="viewSeg">
       <button data-v="side" class="on">Side by side</button>
       <button data-v="overlay">Overlay</button>
       <button data-v="vectors" title="The outlines the faces are built from, over the original image; drag points to adjust them">Vectors</button>
       <button data-v="vec3d" title="Vectors on the left and the part in 3D with the Vector overlay on the right: one selection, an edit on either side shows on both">Vectors + 3D</button>
+      <button data-v="edit3d" title="The outlines drawn on the part: edit them there with the same tools. Alt-drag or the cube turns the part">Edit in 3D</button>
       <button data-v="result">Result</button>
       <button data-v="3d">3D</button>
       <button data-v="text" title="The .dat file as it will be saved; edit it before saving">Text</button>
     </div>
+    <span id="nlEdit"></span>
     <div class="seg" id="modelSeg" style="display:none">
       <button data-m="ldraw" class="on">LDraw</button><button data-m="orig">Original model</button>
       <button data-m="side">Side by side</button><button data-m="overlay">Overlay</button>
@@ -828,7 +882,7 @@ body.nl.setfold .nlhd b { order: 1; writing-mode: vertical-rl; white-space: nowr
     <label class="row" id="smoothRow" style="margin:0 6px;display:none" title="Shade curved surfaces smoothly across conditional (type 5) lines, like LDView"><input id="smooth3d" type="checkbox" checked> Smooth</label>
     <label class="row" id="edgesRow" style="margin:0 6px;display:none"><input id="edges" type="checkbox" checked> Edges</label>
     <label class="row" id="condRow" style="margin:0 6px;display:none" title="Draw conditional (type 5) lines where they form an outline"><input id="condl" type="checkbox" checked> Conditional lines</label>
-    <label class="row" style="margin:0 6px" title="Show the triangles and quads of the result; in Vectors, the faces the outlines make, under the lines (Blend fades them)"><input id="wire" type="checkbox"> Wireframe</label>
+    <label class="row" id="wireRow" style="margin:0 6px" title="Show the triangles and quads of the result; in Vectors, the faces the outlines make, under the lines (Blend fades them)"><input id="wire" type="checkbox"> Wireframe</label>
     <span class="row" id="texBlendRow" style="margin:0 6px;display:none;gap:6px" title="The part is saved with its print as a texture (TEXMAP) and the faces as fallback. Faces: as a program without textures draws it. Texture: as a program that shows textures draws it. Split: both at once, the faces left of the line and the texture right of it; drag the line.">Print as <span class="seg" id="texSeg"><button type="button" data-t="faces">Faces</button><button type="button" data-t="split">Split</button><button type="button" data-t="texture">Texture</button></span></span>
     <span id="vecTools" style="display:none;gap:6px;align-items:center;flex-wrap:wrap;flex:1 1 100%;min-width:0">
       <button class="small" id="vecUndo" title="Undo (Ctrl/Cmd+Z)">Undo</button><button class="small" id="vecRedo" title="Redo (Ctrl/Cmd+Shift+Z)">Redo</button>
@@ -863,14 +917,16 @@ body.nl.setfold .nlhd b { order: 1; writing-mode: vertical-rl; white-space: nowr
       <button class="small" id="vecMirrorPart" title="Copy the selected lines on one side of the part onto the selected lines on its other side, mirrored through the part itself: for two print areas apart in the texture, like two paws. Select both (a box round each, Ctrl/Cmd for the second); the side of the first one picked is copied">Mirror on part ⇄</button>
       <button class="small" id="vecMirrorPrint" title="Mirror print: select a point or a line on the side of the part to keep, then this: that side's print is saved once and drawn again mirrored on the other side (scale -1 in x), so the two stay the same as you go on editing. The other side is shaded here: its outlines are not used. Again, or with nothing selected, to switch it off">Mirror print ⇉</button>
       <button class="small" id="vecColour" title="Colour an area (O): then click an area to choose its colour, over the colour its pixels have; From the image takes that off again. Ctrl-click takes several areas, and on the part in 3D a drag boxes them in: one colour for them all, and where they touch they become one area, so the part is not cut between them. Works on the part in 3D too (Vector overlay). Again or Esc stops">Colour<span class="k">O</span></button>
-      <label class="row" style="margin:0 6px" title="Fill every area with the LDraw colour it will be saved in (the one its pixels gave it, or the one you chose with Colour), over the picture: neighbours that look alike in the print are then easy to tell apart, and an area with the wrong colour stands out. The part's own colour (16) is left open. Off: only areas you coloured by hand are tinted"><input id="vecFill" type="checkbox"> Fill colours</label>
+      <label class="row" id="fillRow" style="margin:0 6px" title="Fill every area with the LDraw colour it will be saved in (the one its pixels gave it, or the one you chose with Colour), over the picture: neighbours that look alike in the print are then easy to tell apart, and an area with the wrong colour stands out. The part's own colour (16) is left open. Off: only areas you coloured by hand are tinted"><input id="vecFill" type="checkbox"> Fill colours</label>
       <span id="vecState" class="vstate"></span>
     </span>
     <label class="row" id="fadeRow" style="margin:0 6px;display:none">Blend <input id="fade" type="range" min="0" max="100" value="50"></label>
-    <span style="margin-left:auto;display:flex;gap:6px;align-items:center;white-space:nowrap">
+    <span id="colour16Row" style="margin-left:auto;display:flex;gap:6px;align-items:center;white-space:nowrap">
       <span class="muted">Preview colour for 16</span>
       <div style="width:170px"><button class="pick" id="partColorBtn"></button></div></span>
+    <button type="button" class="small" id="nlShowBtn" aria-expanded="false" aria-controls="nlMenu" title="What the view shows: wireframe, edges, shading, the preview colour">Show ▾</button>
   </div>
+  <div id="nlMenu"></div><div id="nlStrip" role="toolbar" aria-label="Editing tools" aria-orientation="vertical"></div><div id="nlTools"></div><div id="nlState"></div><div id="nlBlend"></div>
   <div id="errRow"><div id="err"></div></div>
   <div id="vecXYZ" hidden></div>
   <div id="stage">
@@ -889,6 +945,7 @@ body.nl.setfold .nlhd b { order: 1; writing-mode: vertical-rl; white-space: nowr
     <div id="view3d" style="display:none">
       <div class="c3d" id="c3dA"><canvas id="gl"></canvas><span class="tag3d">LDraw</span><div id="texSplit" title="Drag: the fallback faces left of the line, the texture right of it"></div><span class="texTag" id="texTagL"></span><span class="texTag" id="texTagR"></span><div id="baseBar"></div><div class="cap3d muted" id="cap3d"></div></div>
       <div class="c3d" id="c3dB"><canvas id="gl2"></canvas><span class="tag3d">Original model</span><div class="cap3d muted" id="cap3dB"></div></div>
+      <div id="nlCube"><div class="cube"></div><button type="button" id="nlHome" title="Back to the slanted view" aria-label="Slanted view"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8l6-5 6 5M4 7v6h8V7"/></svg></button></div>
     </div>
     <div id="asmBox" style="display:none"></div>
     <div id="treeBox" style="display:none"></div>
@@ -898,7 +955,6 @@ body.nl.setfold .nlhd b { order: 1; writing-mode: vertical-rl; white-space: nowr
 </main>
 
 <aside class="right" id="setAside">
-  <div class="nlhd"><b>Print settings</b><button type="button" class="small" id="nlFold" aria-controls="setAside"></button></div>
   <section>
     <div class="headrow"><h2>Part</h2><span class="btns">
       <button class="small" id="rbPartBtn" style="display:none">Rebrickable ↗</button></span></div>
@@ -1292,7 +1348,7 @@ body.nl.setfold .nlhd b { order: 1; writing-mode: vertical-rl; white-space: nowr
         <div class="st" id="stUpd"></div></div>
       <div class="fld"><b>New layout</b> <span class="muted">(preview)</span>
         <label class="row"><input id="setLayout" type="checkbox"> Try the new layout in Prints</label>
-        <div class="hint">Your sets and parts and the print's settings can be folded away, so the picture gets more room. It is not finished: the tools and settings move in later versions. Nothing you have made changes, and you can turn it off here again.</div></div>
+        <div class="hint">Your sets and parts and the print's settings can be hidden with the buttons at each end of the top bar, so the picture gets more room. It is not finished: the settings move in a later version. Nothing you have made changes, and you can turn it off here again.</div></div>
       <div class="hint" id="setPath" title="Right-click to copy the path or show the file"></div>
       <div id="setCtx" class="menu"></div>
     </div>
@@ -1621,48 +1677,115 @@ const $ = (id) => document.getElementById(id);
 /* The new layout, a preview beside the one everybody has. Both are the same controls: body.nl only places them
    otherwise. The list of sets and parts is beside the picture where the window is wide, and open there unless folded;
    in a narrower one it opens over the picture, and closes when a part is picked. */
-const NL = { on: false, dock: true, over: false, fold: false, wide: matchMedia("(min-width: 1400px)") };
+const NL = { on: false, dock: true, over: false, fold: false, homes: null, group: null, part: false, wide: matchMedia("(min-width: 1400px)") };
+// The tools beside the picture: [id, short name, name, icon, the tools in it]. One tool alone needs no group to open.
+const NL_GROUPS = [
+  ["move", "Move", "Move and size", "M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3", ["vecGrab", "vecRotate", "vecScale", "vecDup", "vecPos"]],
+  ["shape", "Shape", "Tidy a shape", "M12 4a8 8 0 1 0 .01 0Z", ["vecStraight", "vecCircle", "vecRect", "vecRelax", "vecAlignH", "vecAlignV", "vecAlignLine"]],
+  ["points", "Points", "Points", "M7 17L17 7M5 16.500a2.500 2.500 0 1 0 .01 0ZM19 2.500a2.500 2.500 0 1 0 .01 0Z", ["vecMerge", "vecDissolve", "vecBevel", "vecSpace", "vecPin"]],
+  ["draw", "Draw", "Draw and cut", "M4 20l4-1L20 7l-3-3L5 16Z", ["vecDraw", "vecConnect", "vecCut", "vecRemove"]],
+  ["mirror", "Mirror", "Mirror", "M12 3v18M9 7L3 17h6ZM15 7l6 10h-6Z", ["vecMirrorLR", "vecMirrorRL", "vecMirrorPart", "vecMirrorPrint"]],
+  ["mesh", "Mesh", "Follow the part", "M4 7l8-4 8 4v10l-8 4-8-4ZM4 7l8 4 8-4M12 11v10", ["vecFindMesh", "creaseAngle", "vecFollow"]],
+  ["colour", "Colour", "Colour an area", "M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11Z", ["vecColour"]],
+];
+// Where the new layout puts controls of the old one: {its box: their ids}
+const NL_PLACES = { nlEdit: ["vecUndo", "vecRedo", "vecFit"], nlState: ["vecState"], nlBlend: ["fadeRow"], nlStrip: ["vecKeys"],
+  nlMenu: ["wireRow", "fillRow", "edgesRow", "condRow", "smoothRow", "shadeRow", "o3LinesRow", "asmRow", "legsRow", "texBlendRow", "colour16Row"] };
+$("nlStrip").innerHTML = NL_GROUPS.map(([id, short, name, d, tools]) => `<button type="button" data-g="${id}" title="${name}"${tools.length > 1 ? ' aria-expanded="false" aria-controls="nlTools"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>${short}</button>`).join("");
+$("nlTools").innerHTML = NL_GROUPS.map(([id, , name]) => `<div class="grp" id="nlg-${id}" role="group" aria-label="${name}"><b>${name}</b></div>`).join("");
+for (const [id, , , , tools] of NL_GROUPS) NL_PLACES["nlg-" + id] = tools;
+// Move them there, or back to where each one was
+function nlPlace(on) {
+  if (!!NL.homes === on) return;
+  if (!on) { for (const [el, home] of NL.homes) home.replaceWith(el); NL.homes = null; return; }
+  NL.homes = [];
+  for (const [box, ids] of Object.entries(NL_PLACES)) for (const id of ids) {
+    const el = $(id), home = document.createComment(id);
+    el.replaceWith(home); NL.homes.push([el, home]); $(box).append(el);
+  }
+}
+// The open group's tools beside its button; the group stays open until its button is clicked again
+function nlGroup(id) {
+  NL.group = id;
+  for (const b of $("nlStrip").querySelectorAll("[aria-expanded]")) b.setAttribute("aria-expanded", b.dataset.g === id);
+  for (const g of $("nlTools").children) g.classList.toggle("on", g.id === "nlg-" + id);
+  const box = $("nlTools"), at = id && $("nlStrip").querySelector(`[data-g="${id}"]`);
+  box.classList.toggle("on", !!id);
+  if (!at) return;
+  const m = document.querySelector("main").getBoundingClientRect(), r = at.getBoundingClientRect(), st = $("stage").getBoundingClientRect();
+  box.style.left = r.right - m.left + 8 + "px";
+  box.style.top = Math.max(st.top - m.top + 4, Math.min(r.top - m.top, st.bottom - m.top - box.offsetHeight - 4)) + "px";
+}
+// The strip shows where there is something to edit; a group with nothing for the selection is dimmed
+function nlEditing(on) {
+  document.body.classList.toggle("editing", on);
+  document.body.classList.toggle("nl3d", S.view === "3d"); document.body.classList.toggle("nlsplit", !!S.vec3d);
+  if (!on) return;
+  for (const [id, , , , tools] of NL_GROUPS) {
+    const b = $("nlStrip").querySelector(`[data-g="${id}"]`), bs = tools.map($).filter((x) => x.tagName === "BUTTON");
+    b.classList.toggle("dim", bs.every((x) => x.disabled || x.style.display === "none"));
+    b.classList.toggle("on", bs.some((x) => x.classList.contains("on")));
+  }
+  if (NL.group) nlGroup(NL.group);
+}
+function nlMenu(open) {
+  $("nlMenu").classList.toggle("on", open); $("nlShowBtn").setAttribute("aria-expanded", open);
+  $("nlMenu").style.top = $("nlShowBtn").offsetTop + $("nlShowBtn").offsetHeight + 4 + "px";
+}
+const nlOn = () => NL.on && !document.body.classList.contains("plain") && !document.body.classList.contains("review");
 const nlKeep = (k, v) => { try { store.setItem("tex2ldraw." + k, v ? "on" : "off"); } catch (e) {} };
 function nlShow() {
   const c = document.body.classList, open = NL.wide.matches ? NL.dock : NL.over;
-  c.toggle("nl", NL.on); c.toggle("wide", NL.wide.matches); c.toggle("listdock", NL.dock); c.toggle("listover", NL.over); c.toggle("setfold", NL.on && NL.fold);
+  c.toggle("nl", nlOn()); nlPlace(nlOn()); if (!nlOn()) nlMenu(false); c.toggle("wide", NL.wide.matches); c.toggle("listdock", NL.dock); c.toggle("listover", NL.over); c.toggle("setfold", NL.on && NL.fold);
   $("nlList").setAttribute("aria-expanded", open);
   $("nlFold").setAttribute("aria-expanded", !NL.fold);
-  $("nlFold").textContent = NL.fold ? "‹" : "›";
-  $("nlFold").title = NL.fold ? "Show the print's settings" : "Fold the print's settings away";
-  $("nlFold").setAttribute("aria-label", $("nlFold").title);
+  $("nlList").title = `${open ? "Hide" : "Show"} your sets and parts`;
+  $("nlFold").title = `${NL.fold ? "Show" : "Hide"} the print's settings`;
 }
-function nlSet(on) { NL.on = on; NL.over = on && !S.image; nlKeep("newLayout", on); nlShow(); nlNav(); }
+function nlSet(on) {
+  const edit = S.view === "3d" && o3Wanted();
+  if (edit && !on) { V3.outl = $("outl3d").checked = true; saveV3(); }
+  nlTurn(on);
+  if (edit) $("viewSeg").querySelector(on ? '[data-v="edit3d"]' : '[data-v="3d"]').click(); else if (S.view === "3d") o3Turned();
+}
+function nlTurn(on) { NL.on = on; NL.over = on && !S.image; nlKeep("newLayout", on); nlShow(); nlTitle(); lockTracing(); if (show3d()) renderTreeBox(); }
 // Open or close the list: in a wide window that is remembered
 function nlList(open) {
   if (NL.wide.matches) { NL.dock = open; nlKeep("listDock", open); } else NL.over = open;
   nlShow();
 }
 const nlPicked = () => { if (NL.over) { NL.over = false; nlShow(); } };
-// The part before (-1) or after (1) the open one in its set, over the ones with nothing to open; null at the ends
-function nlStep(items, key, by) {
-  const i = items.findIndex((x) => x.key === key);
-  if (i < 0) return null;
-  for (let k = i + by; items[k]; k += by) if (items[k].textures.length && items[k].state !== "skipped") return items[k];
-  return null;
-}
-function nlNav() {
-  const items = P.data ? P.data.items : [], it = items.find((x) => x.key === S.pkey);
-  for (const [id, by, what] of [["nlPrev", -1, "Previous"], ["nlNext", 1, "Next"]]) {
-    const to = nlStep(items, S.pkey, by);
-    $(id).disabled = !to; $(id).title = to ? `${what} part: ${itName(to)}` : `No ${what.toLowerCase()} part on this list`;
-  }
+function nlTitle() {
+  const it = P.data && P.data.items.find((x) => x.key === S.pkey);
   $("nlName").textContent = $("nlName").title = it ? itName(it) : "";
 }
 try {
-  NL.on = store.getItem("tex2ldraw.newLayout") === "on"; NL.dock = store.getItem("tex2ldraw.listDock") !== "off"; NL.fold = store.getItem("tex2ldraw.setFold") === "on";
+  NL.on = store.getItem("tex2ldraw.newLayout") === "on"; NL.dock = store.getItem("tex2ldraw.listDock") !== "off"; NL.fold = store.getItem("tex2ldraw.setFold") === "on"; NL.part = store.getItem("tex2ldraw.partBox") === "on";
 } catch (e) {}
 NL.over = NL.on;  // nothing is open yet, so there is something to pick
 nlShow();
 NL.wide.onchange = () => { NL.over = !S.image; nlShow(); };
 $("nlList").onclick = () => nlList(!(NL.wide.matches ? NL.dock : NL.over));
 $("nlFold").onclick = () => { NL.fold = !NL.fold; nlKeep("setFold", NL.fold); nlShow(); };
-for (const [id, by] of [["nlPrev", -1], ["nlNext", 1]]) $(id).onclick = () => { const to = P.data && nlStep(P.data.items, S.pkey, by); if (to) openItem(to.key, P.data.folder); };
+$("nlStrip").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-g]"), g = b && NL_GROUPS.find((x) => x[0] === b.dataset.g);
+  if (g) g[4].length > 1 ? nlGroup(NL.group === g[0] ? null : g[0]) : $(g[4][0]).click();
+});
+$("nlShowBtn").onclick = () => nlMenu(!$("nlMenu").classList.contains("on"));
+document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#nlMenu, #nlShowBtn, #picker")) nlMenu(false); });
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !$("nlMenu").classList.contains("on") || $("picker").style.display === "flex") return;
+  e.preventDefault(); e.stopPropagation(); nlMenu(false); $("nlShowBtn").focus();
+}, true);
+// The views as a drop-down, where their buttons don't fit on one line
+$("nlView").innerHTML = [...$("viewSeg").children].map((b) => `<option value="${b.dataset.v}">${b.textContent}</option>`).join("");
+$("nlView").onchange = () => $("viewSeg").querySelector(`[data-v="${$("nlView").value}"]`).click();
+const nlViewNow = () => { const b = $("viewSeg").querySelector(".on"); if (b) $("nlView").value = b.dataset.v; };
+new MutationObserver(nlViewNow).observe($("viewSeg"), { subtree: true, attributeFilter: ["class"] }); nlViewNow();
+new ResizeObserver(() => {
+  document.body.classList.toggle("nlnarrow", $("viewSeg").parentElement.clientWidth < 780);
+  if (NL.group) nlGroup(NL.group);
+}).observe($("stage"));
 // Away from the list, a click or Escape closes it, once there is a part to go back to
 const nlAway = () => NL.on && NL.over && !NL.wide.matches && !!S.image && !document.querySelector("dialog[open]") && !$("hMenu").classList.contains("on");
 document.addEventListener("pointerdown", (e) => { if (nlAway() && e.target.closest("main, #setAside")) nlPicked(); });
@@ -2938,11 +3061,13 @@ function render() {
 $("viewSeg").onclick = (e) => {
   const b = e.target.closest("button"); if (!b) return;
   S.vec3d = b.dataset.v === "vec3d";  // Vectors + 3D: S.view is "vectors", and the 3D view shows too
-  S.view = S.vec3d ? "vectors" : b.dataset.v;
+  const edit3d = !!S.edit3d; S.edit3d = b.dataset.v === "edit3d";  // Edit in 3D (the new layout): the 3D view with the outlines on the part
+  S.view = S.vec3d ? "vectors" : S.edit3d ? "3d" : b.dataset.v;
   document.querySelectorAll("#viewSeg button").forEach((x) => x.classList.toggle("on", x === b));
   showStage();
   render();
   if (show3d()) preview3d(); else if (V.ready) layout3d();
+  if (edit3d !== S.edit3d) o3Turned();
   if (S.view === "text") loadText();
 };
 // What the stage shows for the view picked. With no part open that is the hint to pick one, in 3D and Text too.
@@ -3388,7 +3513,7 @@ function vecEditing() { return S.view === "vectors" || (S.view === "3d" && !!V.A
 function vecUi() {
   const on = vecEditing() && !!S.image;
   $("vecTools").style.display = on ? "inline-flex" : "none";
-  $("vecBarRow").hidden = $("vecBar").hidden = !on;
+  $("vecBarRow").hidden = $("vecBar").hidden = !on; nlEditing(on);
   showXYZ(); if (on) vecBarSoon();
 }
 function isEnd(c, k) { return !c.closed ? k === 0 || k === c.pts.length - 1 : k === 0 || k === c.pts.length - 1; }
@@ -5727,7 +5852,10 @@ function drawVecBar() {
     return yes;
   });
   const what = [c.n && `${c.n} point${c.n > 1 ? "s" : ""}`, c.lines && `${c.lines} line${c.lines > 1 ? "s" : ""}`].filter(Boolean).join(" · ");
-  const items = VTOOLS.map(([, act, name], i) => on[i] ? actBtn(act, name, i) : "").join("");
+  nlEditing(true);
+  // in the new layout the line is one row, so what suits this selection comes before what suits any
+  const any = (i) => nlOn() && ["grab", "rotate", "scale", "duplicate", "position", "draw", "colour"].includes(VTOOLS[i][1]);
+  const items = [...VTOOLS.keys()].sort((a, b) => any(a) - any(b)).map((i) => on[i] ? actBtn(VTOOLS[i][1], VTOOLS[i][2], i) : "").join("");
   const ends = VENDS.map(([act, name, can], i) => can(c) ? actBtn(act, name, -1 - i) : "").join("");
   const mouse = what ? `<span class="mo"><b>${MOD}-click</b> adds or takes out</span><span class="mo"><b>Shift-drag</b> moves straight</span>`
       + (c.lines ? `<span class="mo"><b>Shift</b>-Mirror: across the selection's own middle</span>` : "")
@@ -5752,6 +5880,7 @@ function drawVecBar() {
     : `<span class="lb">${what || "No selection"}</span>${items}${mouse}<span class="end">${ends}</span>`;
   if (S.view === "3d") html = html.replaceAll(`<span class="mo"><b>Right-drag</b> pans</span>`,  // on the part the camera has its own
     `<span class="mo"><b>Alt-drag</b> turns the part</span><span class="mo"><b>Shift-</b> or <b>right-drag</b> pans</span>`);
+  bar.classList.toggle("pick", !(VE.paint || XF || BV || D));
   if (html !== VE.barHtml || !bar.innerHTML) { VE.barHtml = html; bar.innerHTML = html; }
 }
 $("vecBar").addEventListener("click", (e) => {
@@ -6224,7 +6353,7 @@ function lockTracing() {
                        : "Your edits are what the faces are built from, so the image isn't traced again; Placement moves and scales them with the print";
     st.append(btn("Discard edits", "Trace the outlines from the image again and unlock placement; Restore edits (or Undo) brings these back", () => $("vecDiscard").click()));
   } else {
-    st.textContent = "Traced from the image · your first edit locks tracing (placement still moves the outlines)";
+    st.textContent = nlOn() ? "Your first edit locks tracing" : "Traced from the image · your first edit locks tracing (placement still moves the outlines)";
     st.title = "";
     if (S.lastVectors) st.append(btn("Restore edits", "Go back to the edited vectors you last discarded", () => $("vecRestore").click()));
   }
@@ -6488,8 +6617,51 @@ function initGL() {
     const v = { front: [0, 0.05], back: [Math.PI, 0.05], left: [-Math.PI / 2, 0.05], top: [0, 1.5], iso: [-0.6, 0.4] }[b.dataset.c];
     V.yaw = v[0]; V.pitch = v[1]; V.target.copy(V.center || new THREE.Vector3()); draw3d();
   });
+  nlCube();
   V.ready = true;
   return true;
+}
+// The view cube turns with the part. Each side is nine buttons: the middle looks straight at it, the rest at an edge or a corner.
+function nlCube() {
+  const FACES = [["Front", "rotateY(0deg)", [0, 0, 1], [1, 0, 0], [0, 1, 0]], ["Right", "rotateY(90deg)", [1, 0, 0], [0, 0, -1], [0, 1, 0]],
+    ["Back", "rotateY(180deg)", [0, 0, -1], [-1, 0, 0], [0, 1, 0]], ["Left", "rotateY(-90deg)", [-1, 0, 0], [0, 0, 1], [0, 1, 0]],
+    ["Top", "rotateX(90deg)", [0, 1, 0], [1, 0, 0], [0, 0, -1]], ["Bottom", "rotateX(-90deg)", [0, -1, 0], [1, 0, 0], [0, 0, 1]]];
+  const box = $("nlCube"), cube = box.querySelector(".cube");
+  cube.innerHTML = FACES.map(([name, turn, n, r, u]) => `<div class="face" style="transform:${turn} translateZ(28px)">` + [1, 0, -1].map((y) => [-1, 0, 1].map((x) => {
+    const mid = !x && !y;
+    return `<button type="button" data-d="${n.map((v, i) => v + x * r[i] + y * u[i])}"${mid ? ` aria-label="${name} view"` : ' tabindex="-1" aria-hidden="true"'}>${mid ? name : ""}</button>`;
+  }).join("")).join("") + "</div>").join("");
+  let drag = null, moved = 0;
+  box.addEventListener("pointerdown", (e) => { if (e.button === 0) { drag = [e.clientX, e.clientY]; moved = 0; } });
+  window.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    if (!e.buttons) { drag = null; return; }
+    const dx = e.clientX - drag[0], dy = e.clientY - drag[1];
+    moved += Math.abs(dx) + Math.abs(dy); if (moved < 4) return;
+    drag = [e.clientX, e.clientY]; V.turn = 0;
+    V.yaw -= dx * 0.02; V.pitch = Math.max(-1.55, Math.min(1.55, V.pitch + dy * 0.02)); draw3d();
+  });
+  window.addEventListener("pointerup", () => { drag = null; });
+  box.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-d]");
+    if (moved >= 4 && e.detail) return;  // the end of a drag
+    if (e.target.closest("#nlHome")) return camTurn(-0.6, 0.4);
+    if (!b) return;
+    const [x, y, z] = b.dataset.d.split(",").map(Number);
+    camTurn(x || z ? Math.atan2(x, z) : 0, Math.max(-1.55, Math.min(1.55, Math.atan2(y, Math.hypot(x, z)))));
+  });
+}
+// Turn the camera there, the short way round, quickly enough to follow
+function camTurn(yaw, pitch) {
+  const y0 = V.yaw, p0 = V.pitch, dy = Math.atan2(Math.sin(yaw - y0), Math.cos(yaw - y0)), id = V.turn = performance.now();
+  const from = V.target.clone(), to = V.center || new THREE.Vector3(), ms = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 200;
+  const step = () => {
+    if (V.turn !== id) return;
+    const t = ms ? Math.min(1, (performance.now() - id) / ms) : 1, k = t * t * (3 - 2 * t);
+    V.yaw = y0 + dy * k; V.pitch = p0 + (pitch - p0) * k; V.target.lerpVectors(from, to, k); draw3d();
+    if (t < 1) requestAnimationFrame(step); else V.yaw = yaw;
+  };
+  step();
 }
 
 function draw3d() {
@@ -6498,6 +6670,7 @@ function draw3d() {
   V.camera.position.set(V.target.x + V.dist * cp * Math.sin(V.yaw), V.target.y + V.dist * Math.sin(V.pitch),
                         V.target.z + V.dist * cp * Math.cos(V.yaw));
   V.camera.lookAt(V.target);
+  $("nlCube").firstElementChild.style.transform = `rotateX(${-V.pitch}rad) rotateY(${-V.yaw}rad)`;
   // near/far around the part: depth precision fine enough for prints that sit 0.05 LDU off the surface
   V.camera.near = Math.max(0.1, V.dist - V.radius * 3) * 0.5; V.camera.far = V.dist + V.radius * 4;
   V.camera.updateMatrixWorld();
@@ -6872,14 +7045,14 @@ function layout3d() {
     b.classList.toggle("on", b.dataset.m === m);
   });
   $("view3d").className = "m-" + m;
-  $("fadeRow").style.display = S.view === "overlay" || (show3d() && m === "overlay") ? "flex" : "none";
+  $("fadeRow").style.display = S.view === "overlay" || (S.view === "vectors" && !S.vec3d) || (show3d() && m === "overlay") ? "flex" : "none";
   $("gl2").style.opacity = m === "overlay" ? $("fade").value / 100 : 1;
   for (const id of ["shadeRow", "smoothRow", "condRow", "edgesRow", "modelSeg", "camSeg"]) $(id).style.display = show3d() ? "inline-flex" : "none";
   $("modelSeg").style.display = S.view === "3d" ? "inline-flex" : "none";
   const outl = S.view === "3d" && !PLAIN.on && !REV.on && !FAM.on && !!vecData();
   $("outlRow").style.display = outl ? "inline-flex" : "none";
-  $("paint3d").style.display = outl && V3.outl ? "" : "none";
-  $("o3LinesRow").style.display = outl && V3.outl ? "inline-flex" : "none";
+  $("paint3d").style.display = outl && o3Wanted() ? "" : "none";
+  $("o3LinesRow").style.display = outl && o3Wanted() ? "inline-flex" : "none";
   $("asmRow").style.display = show3d() && activeSlot() ? "inline-flex" : "none";
   $("legsRow").style.display = show3d() && LEG_SLOTS.has(activeSlot()) ? "inline-flex" : "none";
   renderAsmBox(); renderTreeBox();
@@ -7263,14 +7436,16 @@ function show3d() { return S.view === "3d" || (!!S.vec3d && S.view === "vectors"
 // does on the picture: its mouse handlers get the part's events (o3Ev: the texture px under the
 // mouse, the point or line there), its keys and toolbar are on, and a box select is on the screen.
 const O3 = { drag: null, group: null, pts: [], skin: null, raf: 0 };
-const o3On = () => show3d() && (V3.outl || S.vec3d) && !PLAIN.on && !REV.on && !FAM.on && !!vecData() && !!(S.data && S.data.ldu) && !!(V.A && V.A.group);
+const o3Wanted = () => nlOn() ? !!S.edit3d : !!V3.outl;  // a view of its own in the new layout, a tick in the old one
+const o3On = () => show3d() && (o3Wanted() || S.vec3d) && !PLAIN.on && !REV.on && !FAM.on && !!vecData() && !!(S.data && S.data.ldu) && !!(V.A && V.A.group);
 function o3Caption() {
   // the part's own caption says how a drag turns it: with the overlay on, a drag doesn't
   const CAM = " · drag to rotate, right-drag to pan, wheel to zoom", c = $("cap3d");
-  let base = c.textContent.replace(/ · Vector overlay: .*$/, "");
+  let base = c.textContent.replace(/ · (Vector overlay: |Alt-drag turns ).*$/, "");
   if (base.includes(CAM)) { base = base.replace(CAM, ""); c.dataset.cam = "1"; }  // kept for when the overlay goes off
   const cam = c.dataset.cam === "1" ? CAM : "";
   c.textContent = base + (!o3On() ? cam : VE.paint ? (PAINT.sel.size ? ` · ${PAINT.sel.size} areas chosen: click one of them for their colour, Ctrl-click or drag a box for more, Esc stops` : " · Vector overlay: click an area to choose its colour; drag a box or Ctrl-click for several at once, Esc stops")
+    : nlOn() ? " · Alt-drag turns the part, Shift-drag pans, wheel zooms"
     : " · Vector overlay: the Vectors tools work on the part (drag a point over it, click a line for the segment under it and again for the whole line, drag a box, double-click a line for a point) · Alt-drag turns the part, Shift- or right-drag pans, wheel zooms");
 }
 // The editor's state from the outlines as they are, for the Vectors tools on the part: an editor
@@ -7840,9 +8015,10 @@ function treeVis() {
 function renderTreeBox() {
   const box = $("treeBox"), d = show3d() ? treeState() : null;
   box.style.display = d ? "" : "none";
-  box.classList.toggle("folded", !!V3.treeFolded);
+  const folded = nlOn() ? !NL.part : !!V3.treeFolded;
+  box.classList.toggle("folded", folded);
   if (!d) return;
-  if (V3.treeFolded) {  // folded: says so when some of this part is switched off, since the view shows no other sign of it
+  if (folded) {  // folded: says so when some of this part is switched off, since the view shows no other sign of it
     const off = new Set(V3.treeHidden || []), keys = treeKeys(d);
     const names = [...new Set(d.tree.filter((n, i) => V.treeSolo != null ? n.id !== V.treeSolo : off.has(keys[i])).map((n) => n.section.replace(/ from \S+$/, "")))];
     box.innerHTML = names.length
@@ -7885,7 +8061,7 @@ $("treeBox").onchange = (e) => {
   V3.treeHidden = [...off]; V.treeSolo = null; saveV3(); buildLdraw(true);
 };
 $("treeBox").onclick = (e) => {
-  if (e.target.closest(".fold")) { V3.treeFolded = !V3.treeFolded; saveV3(); return renderTreeBox(); }
+  if (e.target.closest(".fold")) { if (nlOn()) nlKeep("partBox", NL.part = !NL.part); else { V3.treeFolded = !V3.treeFolded; saveV3(); } return renderTreeBox(); }
   if (e.target.closest("[data-unsolo]")) {
     e.preventDefault(); V.treeSolo = null;
     const keys = new Set(treeKeys(V.ldraw)); V3.treeHidden = (V3.treeHidden || []).filter((k) => !keys.has(k)); saveV3();
@@ -7921,7 +8097,9 @@ $("edges").onchange = () => { V3.edges = $("edges").checked; saveV3(); buildLdra
 $("outl3d").checked = !!V3.outl;
 $("o3lines").checked = !V3.o3noLines;
 $("o3lines").onchange = () => { V3.o3noLines = !$("o3lines").checked; saveV3(); o3Build(); draw3d(); };
-$("outl3d").onchange = () => { V3.outl = $("outl3d").checked; saveV3(); if (!V3.outl) paintSet(false); layout3d(); o3Build(); o3Caption(); draw3d(); };
+$("outl3d").onchange = () => { V3.outl = $("outl3d").checked; saveV3(); o3Turned(); };
+// The outlines on the part were turned on or off
+function o3Turned() { if (!o3Wanted() && !(S.view === "vectors")) paintSet(false); if (!V.ready) return; layout3d(); o3Build(); o3Caption(); draw3d(); }
 $("paint3d").onclick = () => paintSet(!VE.paint);
 $("fade").addEventListener("input", () => { if (show3d()) layout3d(); });
 $("condOut").onchange = $("cleanCorners").onchange = () => { cleanReachShow(); if (show3d()) preview3d(); };
@@ -9863,7 +10041,7 @@ function renderPage() {
 }
 function renderProject() {
   if (H.view === "home") renderHome(); else if (H.view === "page") renderPage();
-  panelLdraw(); nlNav();
+  panelLdraw(); nlTitle();
 }
 // Which parts the LDraw library has, for the ones the server had not checked yet (as the Builder list does).
 async function panelLdraw() {
@@ -9896,6 +10074,10 @@ function panelClick(e) {
 }
 for (const id of ["homePane", "pagePane"]) {
   $(id).addEventListener("click", panelClick);
+  $(id).addEventListener("contextmenu", (e) => {  // a right-click on a part or a card: its ⋯ menu
+    const at = e.target.closest(".pcell, .pitem, .scard"), b = at && at.querySelector("[data-menu]");
+    if (b) { e.preventDefault(); closePop(); panelMenu(b, b.closest("[data-key]"), b.closest("[data-open]")); }
+  });
   $(id).addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("[role=button]")) { e.preventDefault(); panelClick(e); } });
 }
 async function openPart(folder, key) {
@@ -10226,7 +10408,7 @@ function updateSaveBox() {
   $("outDir").title = inProject ? "The set's or project's parts folder: its parts are always saved here" : "";
   $("addToProject").textContent = `Add to ${destName(keepDest())}`;
   $("addToProject").style.display = !listed && S.image && !S.image.startsWith("upload:") ? "" : "none";
-  nlNav();
+  nlTitle();
 }
 $("outOpen").onclick = () => api("/api/open-folder", { path: $("outDir").value })
   .catch((e) => { $("err").textContent = e.message; });
@@ -10303,7 +10485,7 @@ function setMode(mode) {
     try { const p = currentPart(), f = p && p.fit; if (f && f.original && !p.custom && f.override !== "original" && f.stem) lacks = f.stem; } catch (e) {}
   }
   document.querySelectorAll("#modeSeg button").forEach((b) => b.classList.toggle("on", b.dataset.mode === mode));
-  if (was === "prints") PLAIN.prevView = S.view;
+  if (was === "prints") PLAIN.prevView = $("viewSeg").querySelector(".on").dataset.v;
   if (was === "parts") {
     PLAIN.on = false; document.body.classList.remove("plain");
     PLAIN.sel = []; plainMarks();  // the picked marks off the view
@@ -10314,6 +10496,7 @@ function setMode(mode) {
     V.ldraw = null; if (V.ready) { disposeGroup(V.A); disposeGroup(V.B); }
     V.orig = null; V.origFor = null; PLAIN.orig = null; PLAIN.origFor = null;  // the print's own is loaded again
   }
+  O3.ui = null;  // the Vectors tools show again for a part left with them on
   if (mode === "prints") document.querySelector(`#viewSeg [data-v="${PLAIN.prevView || "side"}"]`).click();
   else {  // Parts and Review are the 3D view between panels of their own
     if (FAM.on) leaveBase();
@@ -10339,6 +10522,7 @@ function setMode(mode) {
     else { if (V.ready) disposeGroup(V.A); V.ldraw = null; $("cap3d").textContent = "Pick a part on the left"; draw3d(); }
   }
   if (mode === "review") revEnter();
+  nlShow();
   try { store.setItem("tex2ldraw.mode", mode); } catch (e) {}
 }
 $("modeSeg").onclick = (e) => { const b = e.target.closest("button"); if (b) setMode(b.dataset.mode); };
