@@ -770,6 +770,14 @@ body.nl #nlGroups { display: block; flex: 1 0 auto; } body.nl #nlFoot { display:
 #nlGroups .nb { display: none; padding: 2px 14px 12px; } #nlGroups .open .nb { display: block; }
 #nlGroups details.nm { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 6px; } #nlGroups details.nm > summary { cursor: pointer; color: var(--accent); padding: 3px 0 5px; }
 #nlGroups .nr { margin-top: 10px; }
+/* the list of problems, and one problem's settings: the groups' rows for it, without the groups round them */
+#nlFix, #nlByHand { display: none; } body.nl #nlFix { display: block; flex: none; } body.nl #nlByHand { display: block; flex: 1 0 auto; padding: 0 14px 14px; color: var(--muted); font-size: 12px; }
+#nlFix button { display: block; width: 100%; margin: 0; padding: 9px 14px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; text-align: left; font-size: 13px; } #nlFix > button { color: var(--accent); } #nlFix button:hover { background: var(--accent-weak); } #nlFix button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+#nlFix .ls button::after { content: "›"; float: right; color: var(--muted); } #nlFix h3 { margin: 12px 14px 8px; font-size: 14px; } #nlFix p { margin: 0 14px 6px; font-size: 12px; color: var(--muted); }
+#nlByHand .link { padding: 0; border: 0; background: none; color: var(--accent); font-size: 12px; } #nlByHand .link:hover { text-decoration: underline; }
+body.nl #nlGroups.off { display: none; } body.nl #nlFix:has(.ls) { flex: 1 0 auto; } body.nl #nlGroups.fixing { display: flex; flex-direction: column; flex: none; } #nlGroups.fixing [data-s=part] { order: 1; }
+#nlGroups.fixing :is(section:not(.fix), .nh, .nr, summary:not(#hdrBox summary)), #nlGroups.fixing :is([id^="ns-"], [id^="nm-"]) > :not(.fix) { display: none !important; }
+#nlGroups.fixing section { border: 0; } #nlGroups.fixing .nb { display: block; padding: 0 14px 4px; } #nlGroups.fixing details.nm { margin: 0; border: 0; padding: 0; }
 /* the ? beside a setting, and its help under it */
 .nlq { flex: none; position: relative; width: 16px; height: 16px; margin: 0 auto 0 6px; padding: 0; display: inline-grid; place-items: center; border-radius: 50%; font-size: 10.5px; font-weight: 600; line-height: 1; color: var(--muted); background: none; vertical-align: 1px; }
 .nlq::after { content: ""; position: absolute; inset: -5px; } .nlq:is(:hover, [aria-expanded=true]) { color: var(--accent); border-color: var(--accent); } #nlGroups label.row .nlq { margin-left: -2px; }
@@ -1236,7 +1244,9 @@ body.nl #vecBar.pick { max-height: 32px; overflow: hidden; align-content: flex-s
       <button id="addToProject" style="display:none" title="Keep this part on your list, with its settings">Add to Single parts</button></div>
     <div id="saved"></div>
   </section>
+  <div id="nlFix"></div>
   <div id="nlGroups"></div>
+  <div id="nlByHand" style="display:none">Not enough? <button type="button" class="link">Fix it by hand</button></div>
   <div id="nlFoot"><button type="button" class="primary" id="nlNextBtn"></button></div>
 </aside>
 
@@ -1727,7 +1737,7 @@ const $ = (id) => document.getElementById(id);
 /* The new layout, a preview beside the one everybody has. Both are the same controls: body.nl only places them
    otherwise. The list of sets and parts is beside the picture where the window is wide, and open there unless folded;
    in a narrower one it opens over the picture, and closes when a part is picked. */
-const NL = { on: false, dock: true, over: false, fold: false, homes: null, group: null, part: false, sec: null, at: null, tips: null, pins: [], views: {}, left: {}, start: {}, balls: null, dark: matchMedia("(prefers-color-scheme: dark)"), wide: matchMedia("(min-width: 1400px)") };
+const NL = { on: false, dock: true, over: false, fold: false, homes: null, group: null, part: false, sec: null, at: null, tips: null, fix: null, fixMore: null, pins: [], views: {}, left: {}, start: {}, balls: null, dark: matchMedia("(prefers-color-scheme: dark)"), wide: matchMedia("(min-width: 1400px)") };
 // The tools beside the picture: [id, short name, name, icon, the tools in it]. One tool alone needs no group to open.
 const NL_GROUPS = [
   ["move", "Move", "Move and size", "M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3", ["vecGrab", "vecRotate", "vecScale", "vecDup", "vecPos"]],
@@ -1782,10 +1792,12 @@ function nlOpen(g) {
     el.querySelector(".nt").setAttribute("aria-expanded", open); el.querySelector(".np").setAttribute("aria-pressed", NL.pins.includes(x));
   }
   NL.sec = g || null; if (g) NL.at = g; nlAsk(null);
-  // the bar at the bottom: on to the next group, or Save in the last one
-  const to = NL_SETS[NL_SETS.findIndex((x) => x[0] === (NL.at || "part")) + 1];
-  $("nlFoot").classList.toggle("last", !to); if (to) $("nlNextBtn").textContent = `Next: ${to[1]}`;
-  nlSumSoon();
+  nlBar(); nlSumSoon();
+}
+// The bar at the bottom: on to the next group, Save in the last one, or Done with a problem
+function nlBar() {
+  const to = NL_SETS[NL_SETS.findIndex((x) => x[0] === (NL.at || "part")) + 1], fix = NL.fix !== null;
+  $("nlFoot").classList.toggle("last", !to && !fix); if (to || fix) $("nlNextBtn").textContent = fix ? "Done" : `Next: ${to[1]}`;
 }
 // Which group each part was left at, so it opens there again
 function nlLeft(key, g) {
@@ -1795,7 +1807,7 @@ function nlLeft(key, g) {
   nlStore("left", NL.left);
 }
 const nlStore = (k, v) => { try { store.setItem("tex2ldraw.nl." + k, JSON.stringify(v)); } catch (e) {} };
-function nlGo(g) { nlOpen(g); nlLeft(S.pkey, g); if (g) nlSec(g).scrollIntoView({ block: "nearest" }); }
+function nlGo(g) { nlFix(null); nlOpen(g); nlLeft(S.pkey, g); if (g) nlSec(g).scrollIntoView({ block: "nearest" }); }
 // The view a group works best in, or the one picked there before
 function nlNext(g) {
   const v = NL.views[g] || NL_SETS.find((x) => x[0] === g)[2];
@@ -1825,6 +1837,7 @@ function nlSum() {
     // a side's own rows go with the row they are from; More settings goes when it holds nothing
     el.querySelector(".nmm").style.display = more.length && [...box.children].some((x) => x.style.display !== "none") && !(g === "part" && $("sideRow").style.display === "none") ? "" : "none";
   }
+  $("nlFix").style.display = some ? "" : "none";
   const tools = document.body.classList.contains("editing");
   put($("nlTouch"), S.vectors ? "This print has edits by hand. Tracing is off until you discard them, under Outlines." : tools ? "The tools are at the left of the picture. Select points or a line first, then pick a tool." : "");
   $("nlTools2").style.display = tools ? "none" : "";
@@ -1852,7 +1865,7 @@ $("nlGroups").addEventListener("click", (e) => {
   } else if (b.classList.contains("nr")) nlReset(g);
   else if (b.id === "nlTools2") nlNext("touch");
 });
-$("nlNextBtn").onclick = () => { const i = NL_SETS.findIndex((x) => x[0] === (NL.at || "part")); if (NL_SETS[i + 1]) nlNext(NL_SETS[i + 1][0]); };
+$("nlNextBtn").onclick = () => { if (NL.fix !== null) return nlFix(null); const i = NL_SETS.findIndex((x) => x[0] === (NL.at || "part")); if (NL_SETS[i + 1]) nlNext(NL_SETS[i + 1][0]); };
 $("setAside").addEventListener("input", nlSumSoon); $("setAside").addEventListener("change", nlSumSoon);
 // The new names and what each setting does, behind its ?: {its row: [new name, name in the old layout, what it does, when to use it, picture]}. "": the name stays
 const NL_HELP = {
@@ -2007,10 +2020,46 @@ $("nlToolHelp").addEventListener("toggle", () => {
     return `<p><strong>${esc(n)}</strong>${k && k.textContent ? ` <kbd>${esc(k.textContent)}</kbd>` : ""}<br>${esc(full[0].toUpperCase() + full.slice(1))}.</p>`;
   }).join("")).join("");
 });
+// What can look wrong, and the settings that help: [what the user sees, what to do, their rows]
+const NL_FIXES = [
+  ["The print sits wrong on the part", "Move it, change its size, or lay it on another way.", ["placeLock", "placeRow", "^scale", "scaleYRow", "^scaleSplit", "^projection", "mappingHint", "unrollRow"]],
+  ["There is a bare strip at the edge", "Make the print larger, or choose what fills the space beside it.", ["placeLock", "^scale", "scaleYRow", "placeFillRow", "placeEdgeRow"]],
+  ["A colour is wrong or missing", "Click an LDraw colour to change it. For a missing one, use more colours or pick it in the picture.", ["^colors", "dropRow", "keepMsg", "nlColRow", "clusters", "splitRow"]],
+  ["Small shapes are lost, or curves look angular", "Let the outlines follow the picture more closely.", ["vecLock", "vecRestoreRow", "^tol", "^minArea", "^size"]],
+  ["Lines are wobbly, or corners are wrong", "Even out the outlines, and set what counts as a corner.", ["vecLock", "vecRestoreRow", "^smooth", "^corner"]],
+  ["There are stray dots or bits", "Drop what is too small to be part of the print.", ["vecLock", "vecRestoreRow", "^minArea", "^edgeCut"]],
+  ["The picture is blurry or blotchy", "Clean the picture before it is traced.", ["^denoise", "^upscale", "upOpts"]],
+  ["Letters look rough", "Redraw the words from a real font.", ["vecLock", "vecRestoreRow", "^textFonts", "textRow"]],
+  ["The file has too many faces", "Use fewer points, and join faces where you can.", ["vecLock", "vecRestoreRow", "^tol", "stats", "^triangulation", "^quads", "^prims", "primSegRow", "^symmetry"]],
+  ["Cracks or jagged lines in 3D", "Change how the print meets the part's own edges.", ["^cleanCorners", "cleanReachRow", "^digits"]],
+];
+// null: the groups, "list": what can be wrong, a number: that problem's settings. They stay in their groups; the rest is hidden
+function nlFix(at) {
+  if (at === NL.fix) return;
+  const box = $("nlFix"), all = $("nlGroups"), more = [...all.querySelectorAll(".nmm")], one = typeof at === "number" ? NL_FIXES[at] : null;
+  nlAsk(null); NL.fix = at;
+  if (one && !NL.fixMore) { NL.fixMore = more.map((d) => d.open); for (const d of more) d.open = true; }
+  if (!one && NL.fixMore) { more.forEach((d, i) => { d.open = NL.fixMore[i]; }); NL.fixMore = null; }
+  for (const el of all.querySelectorAll(".fix")) el.classList.remove("fix");
+  if (one) for (const id of one[2]) { const el = nlRow(id); el.classList.add("fix"); el.closest("section").classList.add("fix"); }
+  all.classList.toggle("fixing", !!one); all.classList.toggle("off", at === "list");
+  box.innerHTML = at === null ? `<button type="button" data-f="list">Something looks wrong?</button>`
+    : at === "list" ? `<button type="button" class="back" data-f="">‹ All settings</button><h3>What looks wrong?</h3><div class="ls">${NL_FIXES.map(([n], i) => `<button type="button" data-f="${i}">${n}</button>`).join("")}</div>`
+      : `<button type="button" class="back" data-f="list">‹ All problems</button><h3>${one[0]}</h3><p>${one[1]}</p>`;
+  $("nlByHand").style.display = one ? "" : "none";
+  nlBar(); $("setAside").scrollTop = 0;
+}
+NL.fix = ""; nlFix(null);  // draw its button
+$("nlByHand").lastElementChild.onclick = () => nlNext("touch");
+$("nlFix").onclick = (e) => {
+  const b = e.target.closest("button"), f = b && b.dataset.f, was = NL.fix; if (!b) return;
+  nlFix(f === "" ? null : f === "list" ? f : +f);
+  const to = f === "list" && typeof was === "number" ? $("nlFix").querySelector(`[data-f="${was}"]`) : $("nlFix").querySelector("button"); if (to) to.focus({ preventScroll: true });
+};
 // Move them there, or back to where each one was
 function nlPlace(on) {
   if (!!NL.homes === on) return;
-  if (!on) { nlHelp(false); for (const [el, home] of NL.homes) home.replaceWith(el); NL.homes = null; return; }
+  if (!on) { nlFix(null); nlHelp(false); for (const [el, home] of NL.homes) home.replaceWith(el); NL.homes = null; return; }
   NL.homes = [];
   for (const [box, ids] of Object.entries(NL_PLACES)) for (const id of ids) {
     const el = id[0] === "^" ? $(id.slice(1)).closest(".sl, label") : $(id), home = document.createComment(id);
@@ -10680,7 +10729,7 @@ async function openItem(key, folder) {
   }
   document.querySelectorAll(".pitem, .pcell").forEach((d) => d.classList.toggle("sel", d.dataset.key === key && d.dataset.folder === P.data.folder));
   updateSaveBox();
-  nlOpen(NL.left[key] || "part");  // where it was left, or the first group
+  nlFix(null); nlOpen(NL.left[key] || "part");  // where it was left, or the first group
 }
 // A print opened from All textures: one of the single parts opens with its own settings.
 function openTexture(name, design) {

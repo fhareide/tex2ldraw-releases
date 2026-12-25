@@ -78,3 +78,14 @@ def test_every_view_option_is_in_one_of_the_two_menus():
         # the shading's radio buttons stand in for three of them, Edit in 3D for the fourth
         r: 0 if r in ("shadeRow", "edgesRow", "condRow", "outlRow") else 1 for r in rows}
     assert len(rows) > 10
+
+
+def test_every_problem_leads_to_settings_that_are_in_the_groups():
+    with open(PAGE, encoding="utf-8") as f:
+        page = f.read()
+    sets = page[page.index("const NL_SETS = ["):page.index("const NL_COUNT")]
+    fixes = page[page.index("const NL_FIXES = ["):page.index("function nlFix(")]
+    rows = [re.findall(r'"([^"]+)"', r) for r in re.findall(r'", \[(.*)\]\],', fixes)]
+    assert len(rows) == 10
+    for r in rows:
+        assert r and [i for i in r if f'"{i}"' not in sets] == []
