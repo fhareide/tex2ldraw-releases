@@ -727,12 +727,37 @@ body.review #views, body.review #textView { display: none !important; }
 #revRight .rpick { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 6px 0; }
 #revRight .rpick input { width: 100%; box-sizing: border-box; }
 #revRight .rpick label { font-size: 12px; }
+
+/* The new layout (a preview, chosen in Settings; see NL in the script), in Prints only: the list of sets and parts
+   and the print's settings fold away. body.wide: there is room for the list beside the picture; else it opens over it. */
+.nl-only, .nlhd { display: none; }
+body.nl:not(.plain):not(.review) { --list: 0px; --set: 340px; grid-template-columns: var(--list) minmax(0, 1fr) var(--set); }
+body.nl:not(.plain):not(.review) > main { grid-column: 2; grid-row: 2; }
+body.nl:not(.plain):not(.review) > #setAside { grid-column: 3; grid-row: 2; }
+body.nl:not(.plain):not(.review) > #listAside { display: none; grid-row: 2; }
+body.nl.wide.listdock:not(.plain):not(.review) { --list: 300px; }
+body.nl.wide.listdock:not(.plain):not(.review) > #listAside { display: flex; grid-column: 1; }
+body.nl.listover:not(.wide):not(.plain):not(.review) > #listAside { display: flex; grid-column: 1 / -1; justify-self: start; width: 300px; z-index: 9; box-shadow: 0 0 24px #0008; }
+body.nl:not(.plain):not(.review) .nl-only { display: flex; gap: 6px; align-items: center; min-width: 0; max-width: calc(50% - 215px); }
+#nlName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 1250px) { #nlName { display: none; } }
+@media (max-width: 1099px) { body.nl:not(.plain):not(.review) { --set: 320px; } }
+body.nl .nlhd { display: flex; align-items: center; gap: 8px; padding: 8px 14px; position: sticky; top: 0; z-index: 4; background: var(--panel); border-bottom: 1px solid var(--line); }
+.nlhd b { flex: 1; }
+body.nl.setfold:not(.plain):not(.review) { --set: 44px; }
+body.nl.setfold #setAside > :not(.nlhd) { display: none !important; }
+body.nl.setfold .nlhd { flex-direction: column; padding: 8px 0; border-bottom: 0; }
+body.nl.setfold .nlhd b { order: 1; writing-mode: vertical-rl; white-space: nowrap; }
 </style>
 </head>
 <body>
 
 <header id="topbar">
   <span id="brand">Tex2LDraw</span>
+  <span class="nl-only">
+    <button type="button" class="small" id="nlList" aria-controls="listAside" title="Show or hide your sets and parts" style="white-space:nowrap">☰ Sets and parts</button>
+    <button type="button" class="small" id="nlPrev" aria-label="Previous part">‹</button><button type="button" class="small" id="nlNext" aria-label="Next part">›</button>
+    <span class="muted" id="nlName"></span></span>
   <span class="seg" id="modeSeg" title="Prints: convert printed parts. Parts: write a part LDraw lacks, plain, from LEGO's own mesh, cleaned up and with edge lines. Review: check a patterned part on the Parts Tracker against LEGO's own part">
     <button data-mode="prints" class="on">Prints</button><button data-mode="parts">Parts</button><button data-mode="review">Review</button></span>
   <button class="small" id="reportBtn" title="Make a zip with the error log and the piece you are working on, to send with a bug report">Report a problem</button>
@@ -741,7 +766,7 @@ body.review #views, body.review #textView { display: none !important; }
   <span id="appVersion" title="The version of Tex2LDraw">v{{VERSION}}</span>
 </header>
 
-<aside>
+<aside id="listAside">
   <div class="tabpane" id="homePane">
     <div class="hsearch"><input id="hq" type="search" placeholder="Find a set or part"
       title="Looks in your sets and parts: names, numbers, colours, elements and decorations. Several words must all match, in any order."></div>
@@ -872,7 +897,8 @@ body.review #views, body.review #textView { display: none !important; }
   <div id="vecBarRow" hidden><div id="vecBar" hidden></div></div>
 </main>
 
-<aside class="right">
+<aside class="right" id="setAside">
+  <div class="nlhd"><b>Print settings</b><button type="button" class="small" id="nlFold" aria-controls="setAside"></button></div>
   <section>
     <div class="headrow"><h2>Part</h2><span class="btns">
       <button class="small" id="rbPartBtn" style="display:none">Rebrickable ↗</button></span></div>
@@ -1264,6 +1290,9 @@ body.review #views, body.review #textView { display: none !important; }
         <div class="row2"><label class="row" title="When the app starts, check for a newer version and tell you when there is one"><input id="setAutoUpd" type="checkbox"> Check for updates when the app starts</label>
           <button type="button" id="updCheck">Check now</button></div>
         <div class="st" id="stUpd"></div></div>
+      <div class="fld"><b>New layout</b> <span class="muted">(preview)</span>
+        <label class="row"><input id="setLayout" type="checkbox"> Try the new layout in Prints</label>
+        <div class="hint">Your sets and parts and the print's settings can be folded away, so the picture gets more room. It is not finished: the tools and settings move in later versions. Nothing you have made changes, and you can turn it off here again.</div></div>
       <div class="hint" id="setPath" title="Right-click to copy the path or show the file"></div>
       <div id="setCtx" class="menu"></div>
     </div>
@@ -1588,6 +1617,56 @@ const store = (() => {
   };
 })();
 const $ = (id) => document.getElementById(id);
+
+/* The new layout, a preview beside the one everybody has. Both are the same controls: body.nl only places them
+   otherwise. The list of sets and parts is beside the picture where the window is wide, and open there unless folded;
+   in a narrower one it opens over the picture, and closes when a part is picked. */
+const NL = { on: false, dock: true, over: false, fold: false, wide: matchMedia("(min-width: 1400px)") };
+const nlKeep = (k, v) => { try { store.setItem("tex2ldraw." + k, v ? "on" : "off"); } catch (e) {} };
+function nlShow() {
+  const c = document.body.classList, open = NL.wide.matches ? NL.dock : NL.over;
+  c.toggle("nl", NL.on); c.toggle("wide", NL.wide.matches); c.toggle("listdock", NL.dock); c.toggle("listover", NL.over); c.toggle("setfold", NL.on && NL.fold);
+  $("nlList").setAttribute("aria-expanded", open);
+  $("nlFold").setAttribute("aria-expanded", !NL.fold);
+  $("nlFold").textContent = NL.fold ? "‹" : "›";
+  $("nlFold").title = NL.fold ? "Show the print's settings" : "Fold the print's settings away";
+  $("nlFold").setAttribute("aria-label", $("nlFold").title);
+}
+function nlSet(on) { NL.on = on; NL.over = on && !S.image; nlKeep("newLayout", on); nlShow(); nlNav(); }
+// Open or close the list: in a wide window that is remembered
+function nlList(open) {
+  if (NL.wide.matches) { NL.dock = open; nlKeep("listDock", open); } else NL.over = open;
+  nlShow();
+}
+const nlPicked = () => { if (NL.over) { NL.over = false; nlShow(); } };
+// The part before (-1) or after (1) the open one in its set, over the ones with nothing to open; null at the ends
+function nlStep(items, key, by) {
+  const i = items.findIndex((x) => x.key === key);
+  if (i < 0) return null;
+  for (let k = i + by; items[k]; k += by) if (items[k].textures.length && items[k].state !== "skipped") return items[k];
+  return null;
+}
+function nlNav() {
+  const items = P.data ? P.data.items : [], it = items.find((x) => x.key === S.pkey);
+  for (const [id, by, what] of [["nlPrev", -1, "Previous"], ["nlNext", 1, "Next"]]) {
+    const to = nlStep(items, S.pkey, by);
+    $(id).disabled = !to; $(id).title = to ? `${what} part: ${itName(to)}` : `No ${what.toLowerCase()} part on this list`;
+  }
+  $("nlName").textContent = $("nlName").title = it ? itName(it) : "";
+}
+try {
+  NL.on = store.getItem("tex2ldraw.newLayout") === "on"; NL.dock = store.getItem("tex2ldraw.listDock") !== "off"; NL.fold = store.getItem("tex2ldraw.setFold") === "on";
+} catch (e) {}
+NL.over = NL.on;  // nothing is open yet, so there is something to pick
+nlShow();
+NL.wide.onchange = () => { NL.over = !S.image; nlShow(); };
+$("nlList").onclick = () => nlList(!(NL.wide.matches ? NL.dock : NL.over));
+$("nlFold").onclick = () => { NL.fold = !NL.fold; nlKeep("setFold", NL.fold); nlShow(); };
+for (const [id, by] of [["nlPrev", -1], ["nlNext", 1]]) $(id).onclick = () => { const to = P.data && nlStep(P.data.items, S.pkey, by); if (to) openItem(to.key, P.data.folder); };
+// Away from the list, a click or Escape closes it, once there is a part to go back to
+const nlAway = () => NL.on && NL.over && !NL.wide.matches && !!S.image && !document.querySelector("dialog[open]") && !$("hMenu").classList.contains("on");
+document.addEventListener("pointerdown", (e) => { if (nlAway() && e.target.closest("main, #setAside")) nlPicked(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && nlAway()) { e.preventDefault(); e.stopPropagation(); nlPicked(); $("nlList").focus(); } }, true);
 const S = { colors: [], byCode: {}, parts: [], image: null, remap: {}, data: null, view: "side",
             split: [], drop: [],      // source RGBs forced into their own colour / LDraw codes left out
             colorsAuto: true,         // the Colours slider follows the colour tree's own count
@@ -7184,7 +7263,7 @@ function show3d() { return S.view === "3d" || (!!S.vec3d && S.view === "vectors"
 // does on the picture: its mouse handlers get the part's events (o3Ev: the texture px under the
 // mouse, the point or line there), its keys and toolbar are on, and a box select is on the screen.
 const O3 = { drag: null, group: null, pts: [], skin: null, raf: 0 };
-const o3On = () => show3d() && (V3.outl || S.vec3d) && !PLAIN.on && !REV.on && !FAM.on && !!vecData() && !!(S.data && S.data.ldu) && !!V.A.group;
+const o3On = () => show3d() && (V3.outl || S.vec3d) && !PLAIN.on && !REV.on && !FAM.on && !!vecData() && !!(S.data && S.data.ldu) && !!(V.A && V.A.group);
 function o3Caption() {
   // the part's own caption says how a drag turns it: with the overlay on, a drag doesn't
   const CAM = " · drag to rotate, right-drag to pan, wheel to zoom", c = $("cap3d");
@@ -8821,6 +8900,7 @@ async function openSettings(msg) {
   for (const [id, k] of Object.entries(SET)) $(id).value = j.settings[k] || "";
   showChecks(j); $("setMsg").textContent = msg || "";
   $("setAutoUpd").checked = j.settings.auto_update === "on";
+  $("setLayout").checked = NL.on;
   $("setOutProj").style.display = P.data && P.data.kind !== "singles" ? "" : "none";
   $("setOutProj").textContent = P.data ? `Open project ${P.data.name}: its parts go to ${P.data.parts_dir}` : "";
   refreshRb().catch(() => {});
@@ -8994,6 +9074,7 @@ $("setSave").onclick = async () => {
   try {
     const j = await api("/api/settings", { settings });
     showChecks(j);
+    nlSet($("setLayout").checked);
     if (!j.check.ldraw_ok) { $("setMsg").textContent = "Saved, but the LDraw folder or zip is not a library yet."; return; }
     $("settings").close();
     if ($("outDir").disabled) S.outDirUser = j.settings.out_dir || "out";  // a project part keeps its folder
@@ -9782,7 +9863,7 @@ function renderPage() {
 }
 function renderProject() {
   if (H.view === "home") renderHome(); else if (H.view === "page") renderPage();
-  panelLdraw();
+  panelLdraw(); nlNav();
 }
 // Which parts the LDraw library has, for the ones the server had not checked yet (as the Builder list does).
 async function panelLdraw() {
@@ -9983,7 +10064,7 @@ async function openItem(key, folder) {
     $("errRefetch").onclick = () => { $("err").textContent = ""; refetchTextures([key], key); };
     return;
   }
-  flushItemSave();
+  flushItemSave(); nlPicked();
   S.pkey = null;  // no settings saves while it loads
   // drawn in the element's own colour, as it is on the minifig when another part is open
   if (it.color_code != null) { S.partColor = it.color_code; setPickBtn($("partColorBtn"), S.partColor); }
@@ -10010,7 +10091,7 @@ function openTexture(name, design) {
 function pickLibrary(ref, design) {
   if (S.photoWords && $("hdrKeywords").value === S.photoWords) $("hdrKeywords").value = "";  // the last photo's part's own
   S.photoWords = null;
-  flushItemSave(); S.pkey = null;
+  flushItemSave(); S.pkey = null; nlPicked();
   document.querySelectorAll(".pitem.sel, .pcell.sel").forEach((d) => d.classList.remove("sel"));
   $("saved").textContent = "";
   return selectImage(ref, design).then(updateSaveBox);
@@ -10145,6 +10226,7 @@ function updateSaveBox() {
   $("outDir").title = inProject ? "The set's or project's parts folder: its parts are always saved here" : "";
   $("addToProject").textContent = `Add to ${destName(keepDest())}`;
   $("addToProject").style.display = !listed && S.image && !S.image.startsWith("upload:") ? "" : "none";
+  nlNav();
 }
 $("outOpen").onclick = () => api("/api/open-folder", { path: $("outDir").value })
   .catch((e) => { $("err").textContent = e.message; });
@@ -11197,7 +11279,7 @@ async function boot() {
 // Part Studio's File > Make a print in tex2ldraw searches the Library for its part's mould
 // (POST /api/inbox, or --search when it starts tex2ldraw).
 function searchFor(q) {
-  setMode("prints"); setTab("library");
+  setMode("prints"); setTab("library"); nlList(true);
   $("search").value = q;
   loadList();
 }

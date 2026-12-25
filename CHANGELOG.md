@@ -4,6 +4,10 @@ Each release's section is its release note: the release workflow puts the sectio
 for the version in `pyproject.toml` on the Releases page, and stops when there is none. Write it for the people
 downloading the app.
 
+## Unreleased
+
+- New: a preview of a new layout for Prints, off until you tick **Try the new layout in Prints** in Settings. So far, your sets and parts and the print's settings can be folded away, so the picture gets more room, and there are buttons for the previous and next part. In windows less than 1400 pixels wide the list opens over the picture. The tools and settings are where they were; they move in later versions.
+
 ## 0.36.0
 
 A clearer answer in Review, mirroring from one side to the other, and fixes for prints, colours and stickers reported on 0.35.0.
