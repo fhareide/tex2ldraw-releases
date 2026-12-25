@@ -47,3 +47,34 @@ def test_every_setting_has_one_place_in_the_new_layout():
     P().feed(aside)
     # the groups' own Reset stands in for the sections' resets; a slider's number box and Auto sit in its row
     assert set(lost) == {"placeReset", "vecReset", "resetColors", "scaleN", "colorsAuto", "outOpen"}
+
+
+def test_the_new_layouts_help_and_tooltips():
+    with open(PAGE, encoding="utf-8") as f:
+        page = f.read()
+    ids = set(re.findall(r' id="(\w+)"', page))
+    helped = re.findall(r'^  "?\^?(\w+)"?: \["', page[page.index("const NL_HELP = {"):page.index("const NL_PIC")], re.M)
+    assert len(helped) == len(set(helped)) > 40 and set(helped) <= ids
+    # every setting that can be changed and put back is explained (its row's id, or its own)
+    count = page[page.index("const NL_COUNT = {"):page.index("const nlVal")]
+    row = {"mirrorSide": "mirrorSideRow", "cleanReach": "cleanReachRow"}
+    assert {row.get(i, i) for i in re.findall(r'"(\w+)"', count)} <= set(helped)
+    tips = page[page.index("const NL_TOOL = {"):page.index("const nlScale")]
+    tools, other = tips.split("const NL_TIPS = {")
+    short = re.findall(r'(vec\w+): "([^"]+)"', tools)
+    rest = re.findall(r'"#(\w+)[^"]*": "([^"]+)"', other)
+    assert len(short) > 20 and len(rest) > 20
+    assert {i for i, _ in short + rest} <= ids
+    assert [t for _, t in short if len(t) > 70] == [] and [t for _, t in rest if len(t) > 80] == []
+
+
+def test_every_view_option_is_in_one_of_the_two_menus():
+    with open(PAGE, encoding="utf-8") as f:
+        page = f.read()
+    bar = page[page.index('<div class="seg" id="camSeg"'):page.index('<span id="nlBtns">')]
+    rows = set(re.findall(r'<(?:label|span)[^>]*? id="(\w+Row)"', bar))
+    new = page[page.index("const NL_PLACES = {"):page.index("const NL_SHADES")]
+    assert {r: new.count(f'"{r}"') for r in rows} == {
+        # the shading's radio buttons stand in for three of them, Edit in 3D for the fourth
+        r: 0 if r in ("shadeRow", "edgesRow", "condRow", "outlRow") else 1 for r in rows}
+    assert len(rows) > 10
