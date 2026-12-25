@@ -1408,7 +1408,8 @@ body.nl #vecBar.pick { max-height: 32px; overflow: hidden; align-content: flex-s
         <div class="st" id="stUpd"></div></div>
       <div class="fld"><b>New layout</b> <span class="muted">(preview)</span>
         <label class="row"><input id="setLayout" type="checkbox"> Try the new layout in Prints</label>
-        <div class="hint">Your sets and parts and the print's settings can be hidden with the buttons at each end of the top bar, so the picture gets more room. It is not finished: the settings move in a later version. Nothing you have made changes, and you can turn it off here again.</div></div>
+        <label class="row"><input id="setHand" type="checkbox"> Tell me before an edit by hand locks the settings (new layout)</label>
+        <div class="hint">Your sets and parts and the print's settings can be hidden with the buttons at each end of the top bar, so the picture gets more room. The settings are in six groups with help beside each, and the Parts tab gives way to LDraw Part Studio. Nothing you have made changes, and you can turn it off here again.</div></div>
       <div class="hint" id="setPath" title="Right-click to copy the path or show the file"></div>
       <div id="setCtx" class="menu"></div>
     </div>
@@ -1681,6 +1682,12 @@ body.nl #vecBar.pick { max-height: 32px; overflow: hidden; align-content: flex-s
   <div id="revSumBody" class="rgo" style="padding:14px 18px"></div>
   <div class="ft"><label class="row" style="margin:0 auto 0 0" title="Parts then open without this window. The Summary on the right shows the same, and has the tick to bring the window back"><input id="revSumNever" type="checkbox"> Don't show this again</label><button class="small" autofocus onclick="this.closest('dialog').close()">Close</button></div>
 </dialog>
+<dialog id="handDlg" style="width:420px;max-width:92vw" aria-labelledby="handTitle">
+  <div class="hd" id="handTitle">Edit this print by hand?</div>
+  <div class="bd"><div>Your edit locks the settings that trace the print: Detail, Smoothing and the others under Outlines. It is best to get those right first.</div>
+    <div>You can still change the colours. <b>Undo</b> or <b>Discard edits</b> unlocks the settings again.</div></div>
+  <div class="ft"><label class="row" style="margin:0 auto 0 0"><input id="handNever" type="checkbox"> Don't show this again</label><button class="small" id="handNo">Not yet</button><button class="small primary" id="handYes" autofocus>Edit by hand</button></div>
+</dialog>
 <dialog id="revPic">
   <img id="revPicImg" alt="" title="Click to close">
   <div class="ft"><span class="muted" id="revPicCap"></span><span><button class="small" id="revPicGo"></button> <button class="small" onclick="this.closest('dialog').close()">Close</button></span></div>
@@ -1737,7 +1744,7 @@ const $ = (id) => document.getElementById(id);
 /* The new layout, a preview beside the one everybody has. Both are the same controls: body.nl only places them
    otherwise. The list of sets and parts is beside the picture where the window is wide, and open there unless folded;
    in a narrower one it opens over the picture, and closes when a part is picked. */
-const NL = { on: false, dock: true, over: false, fold: false, homes: null, group: null, part: false, sec: null, at: null, tips: null, fix: null, fixMore: null, pins: [], views: {}, left: {}, start: {}, balls: null, dark: matchMedia("(prefers-color-scheme: dark)"), wide: matchMedia("(min-width: 1400px)") };
+const NL = { on: false, dock: true, over: false, fold: false, homes: null, group: null, part: false, sec: null, at: null, tips: null, noHand: false, fix: null, fixMore: null, pins: [], views: {}, left: {}, start: {}, balls: null, dark: matchMedia("(prefers-color-scheme: dark)"), wide: matchMedia("(min-width: 1400px)") };
 // The tools beside the picture: [id, short name, name, icon, the tools in it]. One tool alone needs no group to open.
 const NL_GROUPS = [
   ["move", "Move", "Move and size", "M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3", ["vecGrab", "vecRotate", "vecScale", "vecDup", "vecPos"]],
@@ -2131,7 +2138,7 @@ function nlTitle() {
   $("nlName").textContent = $("nlName").title = it ? itName(it) : "";
 }
 try {
-  NL.on = store.getItem("tex2ldraw.newLayout") === "on"; NL.dock = store.getItem("tex2ldraw.listDock") !== "off"; NL.fold = store.getItem("tex2ldraw.setFold") === "on"; NL.part = store.getItem("tex2ldraw.partBox") === "on";
+  NL.on = store.getItem("tex2ldraw.newLayout") === "on"; NL.noHand = store.getItem("tex2ldraw.handNote") === "off"; NL.dock = store.getItem("tex2ldraw.listDock") !== "off"; NL.fold = store.getItem("tex2ldraw.setFold") === "on"; NL.part = store.getItem("tex2ldraw.partBox") === "on";
   const kept = (k, none) => JSON.parse(store.getItem("tex2ldraw.nl." + k) || "null") || none;
   NL.pins = kept("pins", []); NL.views = kept("views", {}); NL.left = kept("left", {});
 } catch (e) {}
@@ -6308,12 +6315,38 @@ $("vecBar").addEventListener("click", (e) => {
 // The edit becomes the part's outlines: stored with its settings, faces rebuilt from them.
 // Edits change VE.vec only, so S.vectors is still what came before: that goes on the undo stack.
 function commitVectors() {
+  if (handAsk()) return;
   pinsFollow(S.vectors, VE.vec);
   pushUndo();
   setVectors(VE.vec);
   if (VE.el && VE.el.svg.isConnected) drawDots();
   mirrorGhostSoon();
 }
+// In the new layout, the first edit of a traced print waits for a yes: it locks the tracing. Once a
+// print has had its yes, it isn't asked about again while the app is open.
+const HAND = { ok: new Set(), held: null };
+function handAsk() {
+  if (S.vectors || !nlOn() || NL.noHand || HAND.ok.has(viewKey())) return false;
+  const first = !HAND.held;
+  HAND.held = { key: viewKey(), vec: JSON.stringify(VE.vec) };
+  // after the key or click that made the edit is done with, so it can't answer the question too
+  if (first) setTimeout(() => { $("handNever").checked = false; $("handDlg").returnValue = ""; $("handDlg").showModal(); }, 0);
+  return true;
+}
+$("handYes").onclick = () => $("handDlg").close("yes");
+$("handNo").onclick = () => $("handDlg").close("");
+$("handDlg").addEventListener("close", () => {
+  const { key, vec } = HAND.held || {}, yes = $("handDlg").returnValue === "yes";
+  HAND.held = null;
+  if (yes && $("handNever").checked) handNote(false);
+  if (key !== viewKey()) return;
+  if (yes) { HAND.ok.add(key); VE.vec = JSON.parse(vec); buildLines(); commitVectors(); return; }
+  // as it was traced, with nothing selected
+  VE.sel = VE.sel2 = VE.line = null; VE.more = []; VE.lines.clear(); VE.drag = null; $("err").textContent = "";
+  if (vecData()) { VE.vec = JSON.parse(JSON.stringify(vecData())); buildLines(); }
+  render(); o3Soon(); vecBarSoon();
+});
+function handNote(on) { NL.noHand = !on; nlKeep("handNote", on); }
 function pushUndo() {
   const h = vecHist();
   h.undo.push(JSON.stringify(S.vectors)); h.redo = [];
@@ -9544,7 +9577,7 @@ async function openSettings(msg) {
   for (const [id, k] of Object.entries(SET)) $(id).value = j.settings[k] || "";
   showChecks(j); $("setMsg").textContent = msg || "";
   $("setAutoUpd").checked = j.settings.auto_update === "on";
-  $("setLayout").checked = NL.on;
+  $("setLayout").checked = NL.on; $("setHand").checked = !NL.noHand;
   $("setOutProj").style.display = P.data && P.data.kind !== "singles" ? "" : "none";
   $("setOutProj").textContent = P.data ? `Open project ${P.data.name}: its parts go to ${P.data.parts_dir}` : "";
   refreshRb().catch(() => {});
@@ -9718,7 +9751,7 @@ $("setSave").onclick = async () => {
   try {
     const j = await api("/api/settings", { settings });
     showChecks(j);
-    nlSet($("setLayout").checked);
+    nlSet($("setLayout").checked); handNote($("setHand").checked);
     if (!j.check.ldraw_ok) { $("setMsg").textContent = "Saved, but the LDraw folder or zip is not a library yet."; return; }
     $("settings").close();
     if ($("outDir").disabled) S.outDirUser = j.settings.out_dir || "out";  // a project part keeps its folder

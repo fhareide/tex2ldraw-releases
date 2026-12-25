@@ -89,3 +89,12 @@ def test_every_problem_leads_to_settings_that_are_in_the_groups():
     assert len(rows) == 10
     for r in rows:
         assert r and [i for i in r if f'"{i}"' not in sets] == []
+
+
+def test_every_edit_by_hand_passes_the_notice():
+    with open(PAGE, encoding="utf-8") as f:
+        page = f.read()
+    assert "function commitVectors() {\n  if (handAsk()) return;" in page
+    # besides that one, only undo, Discard edits and Restore edits set the outlines
+    calls = re.findall(r"(?<!function )\bsetVectors\((.*)\);", page)
+    assert sorted(calls) == ["JSON.parse(from.pop())", "S.lastVectors", "VE.vec", "null"]
