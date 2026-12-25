@@ -21,6 +21,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import time
 import zipfile
 
 from . import config, updates
@@ -110,17 +111,28 @@ def hand_over(paths: list[str], timeout: float = 5.0) -> bool:
     return answer.strip() == "ok"
 
 
-def open_parts(paths: list[str], popen=subprocess.Popen) -> str:
+def open_parts(paths: list[str], popen=subprocess.Popen, wait: float = 20.0) -> str:
     """Open the parts in Part Studio: "sent" to the running window, "started" a new one, or
-    "missing" when there is no Part Studio to start."""
+    "missing" when there is no Part Studio to start.
+
+    A mesh (.obj) is only made into a part by a window that is running: it is handed over once
+    the new one answers, for up to `wait` seconds. Part Studio before 0.3.0 never does."""
     if hand_over(paths):
         return "sent"
     program = find()
     if not program:
         return "missing"
     kw = {"creationflags": 0x08000000} if sys.platform == "win32" else {"start_new_session": True}
-    popen([program, *[os.path.abspath(p) for p in paths]], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+    mesh = any(p.lower().endswith(".obj") for p in paths)
+    popen([program, *([] if mesh else [os.path.abspath(p) for p in paths])], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
           stderr=subprocess.DEVNULL, **kw)
+    if mesh:
+        end = time.monotonic() + wait
+        while not hand_over(paths):
+            if time.monotonic() > end:
+                raise ValueError("LDraw Part Studio was started but did not take the part. That needs version 0.3.0 "
+                                 f"or later: get the newest from {PAGE}, then try again.")
+            time.sleep(0.3)
     return "started"
 
 

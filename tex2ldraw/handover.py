@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import tempfile
 from dataclasses import dataclass
 
 import numpy as np
@@ -45,6 +47,50 @@ def find_element(key: str):
     if ie is None:
         ie = next((x for x in els.values() if x.el.element == key), None)
     return ie
+
+
+def _mesh(objs: dict, ids: list[str], lego: dict, mould: str) -> tuple[list[str], list[Region]]:
+    """The OBJ's lines and its regions, coloured with ids (one LEGO colour per region)."""
+    names = [k for k, m in objs.items() if len(m.tris)]
+    shells = [k for k in names if not k.startswith("VME_") and k != "Studs"]
+    regions: list[Region] = []
+    lines = [f"# tex2ldraw handover {FORMAT}: mould {mould} in LDU, LDraw axes"]
+    nv = 0
+    for k in names:
+        tris = np.asarray(objs[k].tris, float).reshape(-1, 3, 3)
+        lid = ldc = None
+        if k in shells:
+            i = shells.index(k)
+            lid = ids[i] if i < len(ids) else (ids[0] if len(ids) == 1 else None)
+            ldc = lego.get(lid) if lid else None
+        elif k == "Studs" and ids:
+            lid = ids[0]
+            ldc = lego.get(lid)
+        regions.append(Region(k, lid, ldc, len(tris)))
+        lines.append(f"o {k}")
+        lines.append(f"usemtl ldraw_{ldc if ldc is not None else 16}")
+        for t in tris:
+            lines += [f"v {x:.6f} {y:.6f} {z:.6f}" for x, y, z in t]
+        # LEGO's triangles run clockwise in LDraw's frame (see plain_part.build): turned round
+        lines += [f"f {nv + 3 * j + 3} {nv + 3 * j + 2} {nv + 3 * j + 1}" for j in range(len(tris))]
+        nv += 3 * len(tris)
+    return lines, regions
+
+
+def mould_obj(stem: str, name: str = "", out_dir: str | None = None) -> str:
+    """Write the OBJ of a mould that is on this computer already, for Part Studio to make the
+    plain part from (it names the part after the file). Its path."""
+    from .geomdump import load_obj, obj_path
+    path = obj_path(stem) if stem and stem == os.path.basename(stem) else None
+    if path is None:
+        raise FileNotFoundError(f"There is no LEGO mesh of {stem or 'this part'} on this computer")
+    lines, _ = _mesh(load_obj(path), [], {}, stem)
+    out_dir = out_dir or os.path.join(tempfile.gettempdir(), "tex2ldraw-partstudio")
+    os.makedirs(out_dir, exist_ok=True)
+    out = os.path.join(out_dir, (re.sub(r"[^A-Za-z0-9_-]", "", name) or stem) + ".obj")
+    with open(out, "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(lines) + "\n")
+    return out
 
 
 def export(out_dir: str, design: str | None = None, revision: str = "", element: str | None = None,
@@ -84,29 +130,7 @@ def export(out_dir: str, design: str | None = None, revision: str = "", element:
             for t, _, _ in p.decoration:
                 if len(per.get(t, ())) > len(ids):
                     ids = list(per[t])
-    names = [k for k, m in objs.items() if len(m.tris)]
-    shells = [k for k in names if not k.startswith("VME_") and k != "Studs"]
-    regions: list[Region] = []
-    lines = [f"# tex2ldraw handover {FORMAT}: mould {design};{brick.get('revision', revision)} in LDU, LDraw axes"]
-    nv = 0
-    for k in names:
-        tris = np.asarray(objs[k].tris, float).reshape(-1, 3, 3)
-        lid = ldc = None
-        if k in shells:
-            i = shells.index(k)
-            lid = ids[i] if i < len(ids) else (ids[0] if len(ids) == 1 else None)
-            ldc = lego.get(lid) if lid else None
-        elif k == "Studs" and ids:
-            lid = ids[0]
-            ldc = lego.get(lid)
-        regions.append(Region(k, lid, ldc, len(tris)))
-        lines.append(f"o {k}")
-        lines.append(f"usemtl ldraw_{ldc if ldc is not None else 16}")
-        for t in tris:
-            lines += [f"v {x:.6f} {y:.6f} {z:.6f}" for x, y, z in t]
-        # LEGO's triangles run clockwise in LDraw's frame (see plain_part.build): turned round
-        lines += [f"f {nv + 3 * j + 3} {nv + 3 * j + 2} {nv + 3 * j + 1}" for j in range(len(tris))]
-        nv += 3 * len(tris)
+    lines, regions = _mesh(objs, ids, lego, f"{design};{brick.get('revision', revision)}")
 
     cat = builder_app.catalog()
     info = cat.elements.get(el.element, {}) if el and el.element else {}

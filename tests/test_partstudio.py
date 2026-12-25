@@ -76,3 +76,33 @@ def test_the_address_file_is_only_removed_by_its_writer(tmp_path, monkeypatch):
     assert (tmp_path / "instance.json").exists()
     partstudio.withdraw('{"port": 99}')
     assert not (tmp_path / "instance.json").exists()
+
+
+def test_a_mould_goes_over_as_its_mesh(tmp_path, monkeypatch):
+    """The plain part is made in Part Studio, from the OBJ it knows as tex2ldraw's (usemtl ldraw_)."""
+    from tex2ldraw import geomdump, handover
+    src = tmp_path / "123.obj"
+    src.write_text("o Shell\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n")
+    monkeypatch.setattr(geomdump, "obj_path", lambda stem, root=None: str(src) if stem == "123" else None)
+    out = handover.mould_obj("123", "30/01b", str(tmp_path / "out"))
+    text = open(out, encoding="utf-8").read()
+    assert out.endswith("3001b.obj") and "usemtl ldraw_16" in text and "f 3 2 1" in text
+    for bad in ("", "124", "../123"):
+        with pytest.raises(FileNotFoundError):
+            handover.mould_obj(bad, "", str(tmp_path / "out"))
+
+
+def test_a_mesh_is_handed_over_once_the_window_is_up(tmp_path, monkeypatch):
+    """Part Studio reads a file it is started with as LDraw text; only a running window imports an OBJ."""
+    monkeypatch.setattr(partstudio, "find", lambda *a: "studio")
+    monkeypatch.setattr(partstudio, "settings_dir", lambda plat=None: str(tmp_path))
+    mesh, started, got = str(tmp_path / "m.obj"), [], []
+
+    def popen(args, **kw):
+        started.append(args)
+        got.append(_fake_part_studio(tmp_path, monkeypatch))
+    assert partstudio.open_parts([mesh], popen=popen) == "started"
+    assert started == [["studio"]] and got[0] == ["t0ken", {"open": [mesh]}]
+    (tmp_path / "instance.json").unlink()
+    with pytest.raises(ValueError, match="0.3.0"):  # one too old to answer
+        partstudio.open_parts([mesh], popen=lambda *a, **k: None, wait=0.0)

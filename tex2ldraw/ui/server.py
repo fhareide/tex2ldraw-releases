@@ -3409,6 +3409,14 @@ class App:
             raise ValueError(f"No such file: {path} (save the part first)")
         return {"result": partstudio.open_parts([path])}
 
+    @staticmethod
+    def api_partstudio_mould(body):
+        """Hand a mould's LEGO mesh to LDraw Part Studio, which makes the plain part from it:
+        {"result"} as api_partstudio_open's, and {"path"} of the mesh, to open after a download."""
+        from .. import handover, partstudio
+        path = handover.mould_obj(str(body.get("stem") or ""), str(body.get("name") or ""))
+        return {"result": partstudio.open_parts([path]), "path": path}
+
     def api_partstudio_install(self, body):
         """Download LDraw Part Studio (partstudio.install) and open the part in it. In the
         background: {"job"}, whose result is {"result"} as api_partstudio_open's, or {"failed"}."""
@@ -3834,6 +3842,7 @@ def make_handler(app: App):
                      "/api/parttext": app.api_parttext, "/api/header/defaults": app.api_header_defaults,
                      "/api/open-folder": app.api_open_folder, "/api/inbox": app.api_inbox,
                      "/api/partstudio/open": app.api_partstudio_open,
+                     "/api/partstudio/mould": app.api_partstudio_mould,
                      "/api/partstudio/install": app.api_partstudio_install,
                      "/api/builder/open": app.api_builder_open,
                      "/api/nearest": app.api_nearest,
