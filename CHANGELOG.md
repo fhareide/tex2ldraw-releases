@@ -4,7 +4,9 @@ Each release's section is its release note: the release workflow puts the sectio
 for the version in `pyproject.toml` on the Releases page, and stops when there is none. Write it for the people
 downloading the app.
 
-## Unreleased
+## 0.36.0
+
+A clearer answer in Review, mirroring from one side to the other, and fixes for prints, colours and stickers reported on 0.35.0.
 
 - The app is now written Tex2LDraw. Your settings, folders, downloads and commands keep the name they had.
 - Formed stickers on LDraw's sticker backs stay on the part. On the curved slope 15068 the lower end of the sticker went into the part, and its folds did not line up with the part's ([#84](https://github.com/fhareide/tex2ldraw/issues/84)).
