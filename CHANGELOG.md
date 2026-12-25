@@ -21,6 +21,7 @@ downloading the app.
 - Fixed: the eyedropper could name another colour than the app gives the same spot, as Titanium Metallic for LEGO's black.
 - Fixed: LEGO's yellowish green was always read as **Light Lime**, in Prints and in Review. It is now **Yellowish Green** ([#89](https://github.com/fhareide/tex2ldraw/issues/89)). Light Lime can still be picked by hand.
 - Fixed: LEGO's part sat a little off the LDraw part for some bricks and slopes, as the brick 3622 in Review's **Overlay**, 1.25 LDU too low ([#88](https://github.com/fhareide/tex2ldraw/issues/88)). The same goes for the corner brick 2357 and the slopes 3297, 3298, 15068 and 88930, in Review and in Prints. Parts are lined up again the first time you open them, which takes a little longer that once.
+- Review's **Summary** is a traffic light: **Go**, **Have a look** or **No-go** ([#80](https://github.com/fhareide/tex2ldraw/issues/80)). Each check has a light of its own, and the worst one sets the answer. What could not be checked is never a Go, so a part without LEGO's own part to compare with is always worth a look. It is a hint only; **What sets the colour** in the Summary has the rules. The window that shows it when a part is opened has a **Don't show this again** tick.
 
 ## 0.35.0
 

@@ -669,10 +669,25 @@ body.review #views, body.review #textView { display: none !important; }
 #revPic img { display: block; width: 100%; min-width: 420px; max-width: 88vw; max-height: 78vh; object-fit: contain; background: #fff; cursor: zoom-out; }
 #revPic .ft { justify-content: space-between; }
 #revRight .rset img, #revRight .rpics img { cursor: zoom-in; }
-#revRight .rhc, #revSumDlg .rhc { display: grid; grid-template-columns: 14px 1fr; gap: 6px; font-size: 12px; margin: 4px 0; }
-#revRight .rhc.ok > span:first-child, #revSumDlg .rhc.ok > span:first-child { color: #3fb950; }
-#revRight .rhc.warn, #revSumDlg .rhc.warn { color: #e3b341; }
-#revRight .rhc.info, #revSumDlg .rhc.info { color: var(--muted); }
+/* the traffic light of the Summary (issue #80): a lamp per check, and the worst one's answer over them */
+.rgo { --go: #1e8449; --look: #8a6100; --no: #c0392b; --none: #8b9095; --sign: #fff; }
+@media (prefers-color-scheme: dark) { .rgo { --go: #3fb950; --look: #e3b341; --no: #f0857a; --none: #5b6167; --sign: #17191b; } }
+.rgo .lamp { width: 16px; height: 16px; flex: none; border-radius: 50%; background: var(--c); display: block; }
+.rgo .lamp svg { display: block; width: 100%; height: 100%; padding: 17%; fill: none; stroke: var(--sign); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.rgo .go { --c: var(--go); } .rgo .look { --c: var(--look); } .rgo .no { --c: var(--no); } .rgo .none { --c: var(--none); }
+.rgo .ans { display: flex; gap: 10px; align-items: center; font-size: 17px; font-weight: 600; color: var(--c); margin: 0 0 8px; }
+.rgo .ans .lamp { width: 28px; height: 28px; }
+.rgo .ans.wait { color: var(--text); } .rgo .ans.wait .lamp { background: none; border: 3px dashed var(--muted); }
+.rgo button.chk { display: flex; gap: 8px; align-items: center; width: 100%; padding: 7px 0; font-size: 12px; text-align: left;
+  background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+.rgo button.chk:hover .nm { text-decoration: underline; }
+.rgo .chk .nm { flex: 1; white-space: nowrap; } .rgo .chk .val { color: var(--muted); text-align: right; }
+.rgo .chk.look .val, .rgo .chk.no .val { color: var(--c); }
+.rgo .more { font-size: 12px; margin: 0 0 7px 24px; } .rgo .rnote { font-size: 12px; margin-top: 6px; }
+#revRight .rhc { display: grid; grid-template-columns: 14px 1fr; gap: 6px; font-size: 12px; margin: 4px 0; }
+#revRight .rhc.ok > span:first-child { color: #3fb950; }
+#revRight .rhc.warn { color: #e3b341; }
+#revRight .rhc.info { color: var(--muted); }
 #revRight .rlink { cursor: pointer; }
 #revRight .rlink:hover { text-decoration: underline; }
 #revList .rp:hover { background: var(--accent-weak); }
@@ -1179,7 +1194,9 @@ body.review #views, body.review #textView { display: none !important; }
   <div id="revBody" style="display:none">
     <section><div class="headrow"><h2>Tracker part</h2></div><div id="revPart"></div></section>
     <section><div class="headrow"><h2>Summary</h2></div>
-      <div id="revSum"></div>
+      <div id="revSum" class="rgo"></div>
+      <details><summary>What sets the colour</summary>
+        <div class="hint">The worst check decides. <b>No-go</b>: the print differs from LEGO's over 3% or more of its area, or two faces overlap by 0.5 LDU or more. <b>Have a look</b>: anything smaller, or a check that could not be done, such as when LEGO's own part was not found or does not lie well on this one. <b>Go</b>: every check was done and found nothing.</div></details>
       <label class="row" title="When a part is opened and its checks are done, what they found is shown in a window of its own"><input id="revSumPop" type="checkbox" checked> Show it in a window when a part is opened</label></section>
     <section><div class="headrow"><h2>LEGO's part</h2></div><div id="revOrigBox"></div>
       <details id="revPickBox"><summary>Name the original by hand</summary>
@@ -1514,10 +1531,10 @@ body.review #views, body.review #textView { display: none !important; }
   </form>
 </dialog>
 
-<dialog id="revSumDlg" style="max-width:520px">
+<dialog id="revSumDlg" style="width:420px;max-width:92vw">
   <div class="hd" id="revSumTitle"></div>
-  <div id="revSumBody" style="padding:4px 0 10px"></div>
-  <div class="ft"><span class="muted">Click a line to go to it</span><button class="small" onclick="this.closest('dialog').close()">Close</button></div>
+  <div id="revSumBody" class="rgo" style="padding:14px 18px"></div>
+  <div class="ft"><label class="row" style="margin:0 auto 0 0" title="Parts then open without this window. The Summary on the right shows the same, and has the tick to bring the window back"><input id="revSumNever" type="checkbox"> Don't show this again</label><button class="small" autofocus onclick="this.closest('dialog').close()">Close</button></div>
 </dialog>
 <dialog id="revPic">
   <img id="revPicImg" alt="" title="Click to close">
@@ -10441,7 +10458,7 @@ async function revOpen(name, again) {
       { hint: "The part is read from the Parts Tracker, and LEGO's mould and print are fetched and lined up with it. Fetched once: it opens quicker from then on." });
   } catch (e) { if (seq === REV.seq) $("err").textContent = e.message; return; }
   if (!d || seq !== REV.seq || !REV.on) return;
-  REV.name = d.name; REV.data = d; REV.check = null; REV.diff = null; REV.rect = null; REV.api = null; V.framed = false;
+  REV.name = d.name; REV.data = d; REV.check = null; REV.diff = null; REV.rect = null; REV.api = null; REV.late = false; V.framed = false;
   REV.popFor = d.name; if ($("revSumDlg").open) $("revSumDlg").close();
   document.querySelectorAll("#revList .rp").forEach((x) => x.classList.toggle("on", x.dataset.name === d.name));
   $("revPickMsg").textContent = ""; $("revPickBox").open = false;
@@ -10603,7 +10620,7 @@ async function revCheck() {
   $("revCheckOut").innerHTML = `<span class="muted">Checking…</span>`;
   let c;
   try { c = await api("/api/review/check", { name, tolerance: +$("revTol").value }); }
-  catch (e) { if (name === REV.name) $("revCheckOut").innerHTML = `<span class="rnote bad">${esc(e.message)}</span>`; return; }
+  catch (e) { if (name === REV.name) { REV.check = { error: e.message, overlaps: [], gaps: [] }; $("revCheckOut").innerHTML = `<span class="rnote bad">${esc(e.message)}</span>`; revSummary(); } return; }
   if (name !== REV.name) return;
   REV.check = c; $("revLines").style.display = "none";
   const tol = c.tolerance.toFixed(2);
@@ -10635,48 +10652,82 @@ async function revRect() {
   revSummary();
 }
 // What the checks of the open part found, in the Summary box and, when a part is opened, a window (releases #61)
-function revFound() {
+// as a traffic light (issue #80): each check is "go", "look", "no", "none" (it could not be done) or "wait".
+const REV_NO_PRINT = 0.03;   // this share of the print unlike LEGO's is a No-go: of 32 prints on the tracker 2 were over it, with LEGO's part in place
+const REV_NO_OVERLAP = 0.5;  // LDU: so is an overlap this deep: 1 of 95 official prints has one
+const REV_ANSWER = { go: "Go", look: "Have a look", no: "No-go" };
+function revChecks() {
   const d = REV.data; if (!d) return null;
-  const rows = [], wait = [];
-  const add = (state, text, go) => rows.push({ state, text, go });
-  const fr = d.fresh;
-  if (!fr.ok) add("warn", "The Parts Tracker could not be read: this is your downloaded copy", "revPart");
-  else if (fr.changed.length) add("info", `${fr.changed.length} of its files changed since your download`, "revPart");
-  if (!d.original.found) add("info", "LEGO's own part was not found: nothing to compare the print with", "revOrigBox");
-  const hc = ((REV.api && REV.api.header) || d.header || []).filter((h) => h.state === "warn");
-  for (const h of hc) add("warn", "Header: " + h.text, "revHeader");
+  const rows = [], add = (state, name, text, go, more) => rows.push({ state, name, text, go, more: more || [] });
+  const many = (n, one, all) => `${n} ${n === 1 ? one : all || one + "s"}`;
+  if (!d.fresh.ok) add("none", "Parts Tracker", "Not read: your own copy", "revPart");
+  const hc = (REV.api && REV.api.header) || d.header || [], off = hc.filter((h) => h.state === "warn").map((h) => h.text);
+  if (d.facts.connected && d.facts.part && !REV.api && !REV.late) add("wait", "Header", "Checking…", "revHeader");
+  else if (off.length) add("look", "Header", many(off.length, "thing") + " to look at", "revHeader", off);
+  else if (!d.facts.part) add("none", "Header", "No Rebrickable number", "revHeader");
+  else add("go", "Header", hc.some((h) => h.state === "ok") ? "Matches Rebrickable" : "Nothing wrong", "revHeader");
   const c = REV.check;
-  if (!c) wait.push("overlaps and gaps");
+  if (!c) add("wait", "Overlaps and gaps", "Checking…", "revCheckOut");
+  else if (c.error) add("none", "Overlaps and gaps", "Could not be checked", "revCheckOut");
   else {
-    if (c.overlaps.length) add("warn", `${c.overlaps.length} overlap${c.overlaps.length === 1 ? "" : "s"} over ${c.tolerance.toFixed(2)} LDU`, "revCheckOut");
-    if (c.gaps.length) add("warn", `${c.gaps.length} gap${c.gaps.length === 1 ? "" : "s"} over ${c.tolerance.toFixed(2)} LDU`, "revCheckOut");
+    const found = [c.overlaps.length && many(c.overlaps.length, "overlap"), c.gaps.length && many(c.gaps.length, "gap")].filter(Boolean);
+    add(c.overlaps.some((x) => x.depth >= REV_NO_OVERLAP) ? "no" : found.length ? "look" : "go", "Overlaps and gaps", found.join(", ") || "None", "revCheckOut");
   }
   const r = REV.rect;
-  if (!r) wait.push("quads");
-  else if (r.pairs) add("warn", `${r.pairs} pair${r.pairs === 1 ? "" : "s"} of triangles could be quads`, "revRectOut");
-  const df = REV.diff, can = d.original.found && d.original.textures.length;
-  if (can && !df) wait.push("the print");
-  else if (df && df.error) add("info", "The print could not be compared: " + df.error, "revDiffOut");
-  else if (df && df.regions.length) add("warn", `${df.area.toFixed(1)} LDU² of the print differ from LEGO's by ${df.tolerance.toFixed(1)} LDU or more, in ${df.regions.length} place${df.regions.length === 1 ? "" : "s"}`, "revDiffOut");
+  if (!r) add("wait", "Quads", "Checking…", "revRectOut");
+  else if (r.error) add("none", "Quads", "Could not be checked", "revRectOut");
+  else add(r.pairs ? "look" : "go", "Quads", r.pairs ? many(r.pairs, "pair") + " could be merged" : "Nothing to merge", "revRectOut");
   const miss = revMissing();
-  if (miss.length) add("warn", `No face of ${miss.join(", ")}, which Rebrickable's name of the part speaks of`, "revColours");
-  return { rows, wait, found: rows.filter((x) => x.state === "warn").length };
+  if (miss.length) add("look", "Colours", `No ${miss.join(", ")}`, "revColours", [`Rebrickable's name of the part mentions ${miss.length === 1 ? "it" : "them"}.`]);
+  else if (!d.facts.part) add("none", "Colours", "No name to check against", "revColours");
+  else add("go", "Colours", (d.named || []).length ? "All there" : "None named", "revColours");
+  const df = REV.diff, o = d.original;
+  if (!o.found) add("none", "Print", "Not compared", "revOrigBox", ["LEGO's own part was not found, so compare the print by eye."]);
+  else if (!o.textures.length) add("none", "Print", "No print of LEGO's", "revDiffOut");
+  else if (!df) add("wait", "Print", "Checking…", "revDiffOut");
+  else if (df.error) add("none", "Print", "Could not be compared", "revDiffOut");
+  else if (!df.compared) add("none", "Print", "Nothing to compare", "revDiffOut");
+  else {
+    const text = df.regions.length ? `${(100 * df.share).toFixed(df.share < 0.1 ? 1 : 0)}% differs, ${many(df.regions.length, "place")}` : "Same as LEGO's";
+    // what differs is then as likely LEGO's part being out of place as the print: no reason for a No-go, nor for a Go
+    if (revAstray()) add("look", "Print", text, "revOrigBox", ["LEGO's part does not lie well on this one, so this may not be the print's fault."]);
+    else add(!df.regions.length ? "go" : df.share >= REV_NO_PRINT ? "no" : "look", "Print", text, "revDiffOut");
+  }
+  return rows;
+}
+function revAstray() {  // LEGO's part, or its print, is not where the tracker part's is: the panel warns of it too
+  const o = REV.data.original;
+  return o.residual > 1 || Object.values(o.placing || {}).some((p) => {
+    const at = p.options.find((x) => x.id === p.choice);
+    return at && at.agree != null && at.agree < 0.3;
+  });
+}
+function revAnswer(rows) {  // the worst check decides; one that could not be done is never a Go
+  const has = (...states) => rows.some((x) => states.includes(x.state));
+  return has("wait") ? "wait" : has("no") ? "no" : has("look", "none") ? "look" : "go";
 }
 function revMissing() {  // the colours Rebrickable names that the tracker part has no face of
   const d = REV.data, o = d.original, mine = new Set(d.colours.tracker.map((c) => c.code));
   return (d.named || []).filter((c) => c.code != null && !mine.has(c.code) && c.code !== o.color && !(o.colors || []).includes(c.code)).map((c) => c.name);
 }
 function revSummary() {
-  const f = revFound(); if (!f) return;
-  const html = (f.rows.map((x) => `<div class="rhc ${x.state}" data-go="${x.go}" style="cursor:pointer" title="Go to it"><span>${x.state === "warn" ? "!" : "·"}</span><span>${esc(x.text)}</span></div>`).join("")
-      || (f.wait.length ? "" : `<div class="rhc ok"><span>✓</span><span>Nothing found.</span></div>`))
-    + (f.wait.length ? `<div class="rnote muted">Still checking ${esc(f.wait.join(", "))}…</div>` : "");
+  const rows = revChecks(); if (!rows) return;
+  const ans = revAnswer(rows), fr = REV.data.fresh;
+  const sign = { go: "M5 12.5l4.5 4.5L19 7.5", look: "M12 5v9M12 18.6v.2", no: "M6.5 6.5l11 11M17.5 6.5l-11 11", none: "M6 12h12", wait: "M6 12h.1M12 12h.1M18 12h.1" };
+  const says = { go: "fine", look: "have a look", no: "no-go", none: "not checked", wait: "still checking" };
+  const lamp = (st, label) => `<span class="lamp"${label ? ` role="img" aria-label="${label}"` : ' aria-hidden="true"'}><svg viewBox="0 0 24 24"><path d="${sign[st]}"/></svg></span>`;
+  const html = (ans === "wait" ? `<div class="ans wait"><span class="lamp" aria-hidden="true"></span>Still checking</div>` : `<div class="ans ${ans}">${lamp(ans)}${REV_ANSWER[ans]}</div>`)
+    + rows.map((x) => `<button type="button" class="chk ${x.state === "wait" ? "none" : x.state}" data-go="${x.go}" title="Go to it">${lamp(x.state, says[x.state])}<span class="nm">${x.name}</span><span class="val">${esc(x.text)}</span><span class="muted" aria-hidden="true">›</span></button>`
+      + x.more.map((t) => `<div class="more muted">${esc(t)}</div>`).join("")).join("")
+    + (fr.ok && fr.changed.length ? `<div class="rnote muted">${fr.changed.length === 1 ? "One of its files has" : `${fr.changed.length} of its files have`} changed since your download.</div>` : "")
+    + `<div class="rnote muted">${ans === "wait" ? "No colour until every check is done." : "A hint only: always look the part over yourself."}</div>`;
   $("revSum").innerHTML = html;
-  if (!f.wait.length && REV.popFor === REV.name) {  // once per opened part, when everything is in
+  if (ans !== "wait" && REV.popFor === REV.name) {  // once per opened part, when everything is in
     REV.popFor = null;
     if ($("revSumPop").checked && REV.on) {
-      $("revSumTitle").textContent = `${REV.name}.dat: ${f.found ? f.found + " thing" + (f.found === 1 ? "" : "s") + " to look at" : "nothing found"}`;
+      $("revSumTitle").textContent = `${REV.name}.dat`;
       $("revSumBody").innerHTML = html;
+      $("revSumNever").checked = false;
       $("revSumDlg").showModal();
     }
   } else if ($("revSumDlg").open) $("revSumBody").innerHTML = html;
@@ -10707,6 +10758,8 @@ async function revDiff() {
 async function revFacts() {
   const name = REV.name, d = REV.data;
   if (!d || !d.facts.connected || !d.facts.part) return;
+  // Rebrickable is asked once a second, so an answer can take long: the light goes by the header as checked without it till then
+  setTimeout(() => { if (name === REV.name && !REV.api) { REV.late = true; revSummary(); } }, 6000);
   let a;
   try { a = await api(`/api/review/facts?name=${encodeURIComponent(name)}`); } catch (e) { a = { error: e.message }; }
   if (name !== REV.name) return;
@@ -10888,6 +10941,7 @@ $("revTol").oninput = revLabels; $("revDiffTol").oninput = revLabels;
 $("revTol").onchange = revCheck; $("revDiffTol").onchange = revDiff;
 $("revSum").onclick = $("revSumBody").onclick = revGo;
 try { $("revSumPop").checked = store.getItem("tex2ldraw.revSumPop") !== "off"; } catch (e) {}
+$("revSumNever").onchange = () => { $("revSumPop").checked = !$("revSumNever").checked; $("revSumPop").onchange(); };  // the same setting, from the window
 $("revSumPop").onchange = () => { try { store.setItem("tex2ldraw.revSumPop", $("revSumPop").checked ? "on" : "off"); } catch (e) {} };
 $("revRectOut").onclick = async (e) => {
   const b = e.target.closest("[data-rect]"), f = b && REV.rect && REV.rect.files[+b.dataset.rect]; if (!f) return;
