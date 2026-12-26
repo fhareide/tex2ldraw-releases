@@ -255,6 +255,8 @@ class App:
                        sym_fix=[(float(f["x"]), float(f["y"]), str(f["mode"])) for f in o.get("sym_fix") or []],
                        denoise=bool(o.get("denoise", False)), upscale=upscale_mode(o.get("upscale")),
                        text=bool(o.get("text", False)), text_font=str(o.get("text_font") or ""),
+                       words=[(str(w["text"]), tuple(float(v) for v in w["box"][:4]), str(w.get("font") or ""))
+                              for w in o.get("words") or []],
                        ldconfig=self.ldconfig,
                        remap={int(k): int(v) for k, v in (o.get("remap") or {}).items()},
                        offset_x=float(o.get("offset_x", 0)), offset_y=float(o.get("offset_y", 0)),
@@ -285,6 +287,11 @@ class App:
         return FacePlacement.tile_top(sx, sz), part.get("base") or None
 
     # -- API ---------------------------------------------------------------
+    def api_fonts(self, _q):
+        """The fonts to pick for letters: {fonts: what Auto tries, more: the other installed ones}."""
+        text_mod.all_fonts(wait=True)
+        return {"fonts": list(text_mod.installed()), "more": text_mod.other_fonts()}
+
     def api_colors(self, _q):
         cand = {c.code for c in candidate_colors(self.colors)} | set(NOT_IN_PRINTS)  # those only by hand
         return [{"code": c.code, "name": c.name.replace("_", " "), "hex": "#%02X%02X%02X" % c.rgb,
@@ -2257,6 +2264,9 @@ class App:
         sx, sy, ox, oy = self._frame(q, pad, placed)
         if opt.sym_fix and placed:
             opt = dataclasses.replace(opt, sym_fix=[((x + ox) / sx, (y + oy) / sy, m) for x, y, m in opt.sym_fix])
+        if opt.words:
+            opt = dataclasses.replace(opt, words=[(t, ((b[0] + ox) / sx, (b[1] + oy) / sy, (b[2] + ox) / sx, (b[3] + oy) / sy), f)
+                                                  for t, b, f in opt.words])
         if vectors:
             vectors = map_vectors(vectors, (1 / sx, 1 / sy), (ox / sx, oy / sy))
         return q, build_mesh(q, opt, self.colors, surface, vectors=vectors, pad=pad, placed=placed)
@@ -2535,7 +2545,7 @@ class App:
                 "mapping": res.surface.mapping if res.surface is not None else None,
                 "ldu": self._ldu_map(body, q, opt, res, pad),
                 "text": {"words": res.text, "fonts": list(text_mod.installed()), "more": text_mod.other_fonts()}
-                if opt.text else None,
+                if opt.text or opt.words else None,
                 "auto_count": q.auto_count, "max_count": q.max_count}
 
     def _item_for(self, key):
@@ -3814,7 +3824,7 @@ def make_handler(app: App):
                     return self._send(200, img[0], img[1]) if img else self._send(404, {"error": "no picture"})
                 if u.path == "/api/ldd/img":  # a print, straight from LDD's database
                     return self._file(ldd.decoration_png(q.get("deco", [""])[0]), "image/png")
-                route = {"/api/colors": app.api_colors, "/api/parts": app.api_parts, "/api/siblings": app.api_siblings,
+                route = {"/api/colors": app.api_colors, "/api/fonts": app.api_fonts, "/api/parts": app.api_parts, "/api/siblings": app.api_siblings,
                          "/api/textures": app.api_textures, "/api/groups": app.api_groups,
                          "/api/settings": app.api_settings, "/api/update": app.api_update, "/api/project": app.api_project,
                          "/api/home": app.api_home,

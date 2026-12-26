@@ -251,10 +251,28 @@ class Word:
     letters: list = field(default_factory=list)   # (char, glyph polygon in working px)
     ink: np.ndarray | None = None  # (H, W) bool: the pixels erase paints over
     skipped: str = ""            # why the word stays traced
+    marked: bool = False         # typed by hand (Options.words), not read
+    own_font: str = ""           # ... in this font
 
     def info(self) -> dict:
         return {"text": self.text, "font": self.font, "fit": round(self.fit, 3), "score": round(self.score, 3),
-                "skipped": self.skipped}
+                "skipped": self.skipped, "marked": self.marked}
+
+
+def on_ground(rgb: np.ndarray, alpha: np.ndarray) -> np.ndarray:
+    """rgb (the working image) with a plain colour where the print is transparent, for the text
+    recognition. The texture's own colour there is hidden and often the ink's (spread out from it),
+    so the letters would not show. White, black or grey: the one the ink beside it differs most from."""
+    H, W = rgb.shape[:2]
+    a = cv2.resize(alpha.astype(np.float32) / 255, (W, H), interpolation=cv2.INTER_LINEAR)
+    clear = a < 0.5
+    if not clear.any() or clear.all():
+        return rgb
+    rim = cv2.dilate(clear.astype(np.uint8), np.ones((9, 9), np.uint8)).astype(bool) & (a > 0.9)
+    ink = rgb[rim if rim.any() else ~clear] @ np.array([0.299, 0.587, 0.114])
+    ground = max((255.0, 0.0, 128.0), key=lambda g: np.percentile(np.abs(ink - g), 10))
+    a = a[..., None]
+    return np.clip(np.round(rgb * a + ground * (1 - a)), 0, 255).astype(np.uint8)
 
 
 _ocr_cache: OrderedDict = OrderedDict()
@@ -373,26 +391,46 @@ def _fits(path: str, chars: str, boxes, sub: np.ndarray, off, tol: float):
     return int((lay & sub).sum()), int((lay | sub).sum()), gl
 
 
-def find_words(rgb: np.ndarray, codes: np.ndarray, tol: float, font: str = "") -> list[Word]:
+def find_words(rgb: np.ndarray, codes: np.ndarray, tol: float, font: str = "",
+               marked: list = (), read: bool = True) -> list[Word]:
     """Words in rgb (the working image) with their glyphs fitted to the ink in codes (same size).
     One font for them all: the one that covers all their ink best (a print's text is
-    usually set in one), unless a word lacks its letters."""
+    usually set in one), unless a word lacks its letters.
+    marked: words typed by hand, (text, (x0, y0, x1, y1) round its letters, font or "" for the best
+    one). They get their letters however well those fit, and stand in for what is read there.
+    read: read the other words too (text recognition)."""
     H, W = codes.shape
-    fonts = installed()
-    if font:
-        path = fonts.get(font) or all_fonts(wait=True).get(font)
-        fonts = {font: path} if path else {}
+
+    def named(font: str) -> dict[str, str]:
+        if not font:
+            return installed()
+        path = installed().get(font) or all_fonts(wait=True).get(font)
+        return {font: path} if path else {}
     words, trials = [], []
     labelled: dict[int, tuple] = {}
-    try:
-        found = _ocr(rgb)
-    except Exception as e:  # no onnxruntime, or the models could not be fetched: say so, trace as usual
-        return [Word("", 0.0, skipped=f"text recognition failed: {e}")]
-    for corners, text, score in found:
-        w = Word(text, score)
+    todo = []
+    for text, (x0, y0, x1, y1), own in marked:
+        m = 2 + 0.03 * (y1 - y0)  # the colour round the letters is read along the box's sides
+        todo.append((Word(text, 1.0, marked=True, own_font=own),
+                     np.float32([[x0 - m, y0 - m], [x1 + m, y0 - m], [x1 + m, y1 + m], [x0 - m, y1 + m]])))
+    if read:
+        try:
+            for corners, text, score in _ocr(rgb):
+                c = corners.mean(0)
+                if not any(b[0, 0] <= c[0] <= b[2, 0] and b[0, 1] <= c[1] <= b[2, 1]
+                           or corners[:, 0].min() <= b[:, 0].mean() <= corners[:, 0].max()
+                           and corners[:, 1].min() <= b[:, 1].mean() <= corners[:, 1].max()
+                           for w, b in todo if w.marked):
+                    todo.append((Word(text, score), corners))
+        except Exception as e:  # no onnxruntime, or the models could not be fetched: say so, trace as usual
+            words.append(Word("", 0.0, skipped=f"text recognition failed: {e}"))
+    for w, corners in todo:
         words.append(w)
+        text = w.text
+        own = w.own_font if w.marked else font
+        fonts = named(own)
         if not fonts:
-            w.skipped = "font not installed" if font else "no fonts found"
+            w.skipped = "font not installed" if own else "no fonts found"
             continue
         top = corners[1] - corners[0]
         if abs(np.degrees(np.arctan2(top[1], top[0]))) > MAX_SLANT:
@@ -432,7 +470,7 @@ def find_words(rgb: np.ndarray, codes: np.ndarray, tol: float, font: str = "") -
         trials.append((w, got))
     if trials:
         total: dict[str, list[int]] = {}
-        for _, got in trials:
+        for w, got in [t for t in trials if not t[0].own_font] or trials:
             for name, (i, u, _) in got.items():
                 t = total.setdefault(name, [0, 0, 0])
                 t[0] += i; t[1] += u; t[2] += 1
@@ -442,7 +480,7 @@ def find_words(rgb: np.ndarray, codes: np.ndarray, tol: float, font: str = "") -
             name = best if best in got else max(got, key=lambda n: got[n][0] / max(got[n][1], 1))
             i, u, gl = got[name]
             w.font, w.fit = name, i / max(u, 1)
-            if w.fit < MIN_FIT:
+            if w.fit < MIN_FIT and not w.marked:
                 w.skipped = "no font fits"
                 w.ink = None
                 continue

@@ -150,3 +150,68 @@ def test_any_installed_font_can_be_picked(tmp_path, fake_ocr):
     res = build_mesh(quantize_image(p, opt, COLORS), opt, COLORS)
     (w,) = res.text
     assert w["font"] == name and w["skipped"] != "font not installed"
+
+
+@needs_font
+@pytest.mark.parametrize("ink", [(39, 78, 51), (255, 255, 255), (0, 0, 0)])
+def test_the_reader_sees_letters_on_a_transparent_print(tmp_path, monkeypatch, ink):
+    """The hidden colour under the transparent pixels is the ink's: the letters must still show."""
+    a = np.zeros((120, 240, 4), np.uint8)
+    a[..., :3] = ink
+    m = Image.new("L", (240, 120), 0)
+    ImageDraw.Draw(m).text((30, 10), "HI", font=ImageFont.truetype(text_mod.installed()[FONT], 90), fill=255)
+    a[..., 3] = np.asarray(m)
+    p = str(tmp_path / "clear.png")
+    Image.fromarray(a).save(p)
+    seen = []
+    monkeypatch.setattr(text_mod, "_ocr", lambda rgb: seen.append(rgb) or [])
+    opt = Options(text=True, text_font=FONT, colors=1)
+    build_mesh(quantize_image(p, opt, COLORS), opt, COLORS)
+    (rgb,) = seen
+    grey = rgb.astype(float).mean(2)
+    assert abs(grey[2, 2] - np.mean(ink)) > 100 and np.ptp(grey) > 100
+
+
+@needs_font
+def test_a_word_marked_by_hand_needs_no_reader(tmp_path, monkeypatch):
+    """Options.words: the letters in the box get the font's outlines; nothing is read."""
+    p = str(tmp_path / "hi.png")
+    _hi(p)
+    monkeypatch.setattr(text_mod, "_ocr", lambda rgb: pytest.fail("read"))
+    opt = Options(colors=2)
+    q = quantize_image(p, opt, COLORS)
+    dark = q.work_rgb.sum(2) < 200
+    ys, xs = np.nonzero(dark)
+    at = (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1)
+    opt.words = [("HI", at, FONT)]
+    res = build_mesh(q, opt, COLORS)
+    (w,) = res.text
+    assert w["marked"] and w["font"] == FONT and not w["skipped"] and w["fit"] > 0.8
+    assert mesh_check(res.faces, res.work_w, res.work_h)["open_edges"] == 0
+    # too many letters: it says so and stays traced
+    opt.words = [("H", at, FONT)]
+    (w,) = build_mesh(q, opt, COLORS).text
+    assert w["skipped"] == "2 shapes for 1 letters"
+
+
+@needs_font
+def test_a_marked_word_stands_in_for_the_one_read_there(tmp_path, fake_ocr):
+    p = str(tmp_path / "hi.png")
+    _hi(p)
+    opt = Options(text=True, colors=2)
+    q = quantize_image(p, opt, COLORS)
+    ys, xs = np.nonzero(q.work_rgb.sum(2) < 200)
+    # letters that fit badly are still used when they are marked
+    opt.words = [("WO", (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1), FONT)]
+    (w,) = build_mesh(q, opt, COLORS).text
+    assert w["text"] == "WO" and w["marked"] and not w["skipped"]
+
+
+def test_a_reader_that_fails_leaves_the_marked_words(monkeypatch):
+    def fail(rgb):
+        raise RuntimeError("offline")
+    monkeypatch.setattr(text_mod, "_ocr", fail)
+    words = text_mod.find_words(np.zeros((40, 40, 3), np.uint8), np.zeros((40, 40), np.int32), 1.0,
+                                marked=[("A", (10, 10, 20, 20), "")])
+    assert [(w.text, w.marked) for w in words] == [("", False), ("A", True)]
+    assert "offline" in words[0].skipped

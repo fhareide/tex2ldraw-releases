@@ -962,6 +962,7 @@ body.nl #vecBar.pick { max-height: 32px; overflow: hidden; align-content: flex-s
       <button class="small" id="vecPin" title="Pin (F): the selected points stay where they are (a red ring) when you drag, Move, Rotate, Scale or Align what they are on, and when Circle, Relax and Space arrange the others between them. Pins at the top, bottom, left and right of a loop make Circle a stretched circle through them. Again to unpin">Pin<span class="k">F</span></button>
       <button class="small" id="vecConnect" title="Connect (J), like Blender's: a straight line between the two selected points on one area's outline splits the area in two, each coloured by the pixels under it">Connect<span class="k">J</span></button>
       <button class="small" id="vecDraw" title="Draw (D): click points one by one. Start on a point of an area's outline and end on another point of it: a line with bends across the area splits it in two, like Connect. Start away from the lines and click the first point again: a new area inside the one you drew in, for a shape the trace missed. New areas are coloured by the pixels under them. Enter finishes, Backspace takes the last point back, Esc stops">Draw<span class="k">D</span></button>
+      <button class="small" id="vecText" title="Letters: redraw the selected letters from a font, where the app doesn't find the text itself. Drag a box round one line of letters, then type what they say and pick the font. The outlines stay traced; the words are listed under Text as font letters">Letters…</button>
       <button class="small" id="vecCut" title="Cut (K): a straight line between the two selected points on one area's outline; the smaller piece it cuts off goes to the area next to it. Cuts a letter off the image edge: its yellow points there go">Cut<span class="k">K</span></button>
       <button class="small" id="vecRemove" title="Remove the selected line (Delete): the areas on its two sides become one. With points selected: every line all of whose points are selected goes (Shift+Delete), so an area boxed in whole joins what is round it; Delete alone takes only the points">Remove line<span class="k">Del</span></button>
       <button class="small" id="vecMirrorLR" title="Mirror the left side onto the right. Select an eye on one side of the part's middle (X 0): the other eye becomes its mirror image, or gets made where there is none. Select lines over the middle, or on both sides, and they become symmetric. Shift-click: across the selection's own middle instead, to make one shape symmetric. Drag a box or Ctrl/Cmd-click lines to select several (an eye, or both eyes)">Mirror ⇢</button>
@@ -1185,6 +1186,7 @@ body.nl #vecBar.pick { max-height: 32px; overflow: hidden; align-content: flex-s
     <div id="textRow" style="display:none;margin:2px 0 4px 24px">
       <label>Font <select id="textFont" style="width:auto"><option value="">Auto: best fit</option></select></label>
       <div class="hint" id="textHint"></div></div>
+    <div id="wordsRow" style="display:none;margin:2px 0 4px 24px"><div class="muted">Words you typed</div><div id="wordList"></div></div>
     <label id="primSegRow" style="display:none;margin:2px 0 0 24px">Resolution
       <select id="primSeg" style="width:auto">
         <option value="16/48">Auto high: 16, 48 for big shapes</option>
@@ -1688,6 +1690,13 @@ body.nl #vecBar.pick { max-height: 32px; overflow: hidden; align-content: flex-s
     <div>You can still change the colours. <b>Undo</b> or <b>Discard edits</b> unlocks the settings again.</div></div>
   <div class="ft"><label class="row" style="margin:0 auto 0 0"><input id="handNever" type="checkbox"> Don't show this again</label><button class="small" id="handNo">Not yet</button><button class="small primary" id="handYes" autofocus>Edit by hand</button></div>
 </dialog>
+<dialog id="wordDlg" style="width:420px;max-width:92vw" aria-labelledby="wordTitle">
+  <div class="hd" id="wordTitle">What do these letters say?</div>
+  <div class="bd"><label>Text<br><input id="wordText" type="text" autocomplete="off" spellcheck="false" style="width:100%" maxlength="80"></label>
+    <label>Font<br><select id="wordFont" style="width:100%"><option value="">Auto: best fit</option></select></label>
+    <div class="muted">One line at a time. Each letter you type is fitted to one of the shapes you selected, from left to right.</div></div>
+  <div class="ft"><button class="small" id="wordNo">Cancel</button><button class="small primary" id="wordYes">Use the font</button></div>
+</dialog>
 <dialog id="revPic">
   <img id="revPicImg" alt="" title="Click to close">
   <div class="ft"><span class="muted" id="revPicCap"></span><span><button class="small" id="revPicGo"></button> <button class="small" onclick="this.closest('dialog').close()">Close</button></span></div>
@@ -1750,7 +1759,7 @@ const NL_GROUPS = [
   ["move", "Move", "Move and size", "M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3", ["vecGrab", "vecRotate", "vecScale", "vecDup", "vecPos"]],
   ["shape", "Shape", "Tidy a shape", "M12 4a8 8 0 1 0 .01 0Z", ["vecStraight", "vecCircle", "vecRect", "vecRelax", "vecAlignH", "vecAlignV", "vecAlignLine"]],
   ["points", "Points", "Points", "M7 17L17 7M5 16.500a2.500 2.500 0 1 0 .01 0ZM19 2.500a2.500 2.500 0 1 0 .01 0Z", ["vecMerge", "vecDissolve", "vecBevel", "vecSpace", "vecPin"]],
-  ["draw", "Draw", "Draw and cut", "M4 20l4-1L20 7l-3-3L5 16Z", ["vecDraw", "vecConnect", "vecCut", "vecRemove"]],
+  ["draw", "Draw", "Draw and cut", "M4 20l4-1L20 7l-3-3L5 16Z", ["vecDraw", "vecConnect", "vecCut", "vecRemove", "vecText"]],
   ["mirror", "Mirror", "Mirror", "M12 3v18M9 7L3 17h6ZM15 7l6 10h-6Z", ["vecMirrorLR", "vecMirrorRL", "vecMirrorPart", "vecMirrorPrint"]],
   ["mesh", "Mesh", "Follow the part", "M4 7l8-4 8 4v10l-8 4-8-4ZM4 7l8 4 8-4M12 11v10", ["vecFindMesh", "creaseAngle", "vecFollow"]],
   ["colour", "Colour", "Colour an area", "M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11Z", ["vecColour"]],
@@ -1774,7 +1783,7 @@ const NL_SETS = [
   ["part", "Part", "overlay", ["part", "rbPartBtn", "headTypeRow", "fitRow", "heldRow", "customPart", "ownStkRow", "sideRow"], ["^projection", "mappingHint", "unrollRow"]],
   ["place", "Placement", "overlay", ["placeLock", "placeRow", "^scale", "scaleYRow", "scaleHint"], ["^scaleSplit", "placeFillRow", "placeEdgeRow"]],
   ["colour", "Colours", "side", ["^colors", "dropRow", "keepMsg", "nlColRow", "clusters", "colHint"], ["splitRow", "^denoise", "^upscale", "upOpts"]],
-  ["outline", "Outlines", "result", ["vecLock", "vecRestoreRow", "^tol", "^smooth", "^corner", "^minArea"], ["^edgeCut", "^size", "^textFonts", "textRow"]],
+  ["outline", "Outlines", "result", ["vecLock", "vecRestoreRow", "^tol", "^smooth", "^corner", "^minArea"], ["^edgeCut", "^size", "^textFonts", "textRow", "wordsRow"]],
   ["touch", "Touch up", "vectors", [], []],
   ["file", "File", "3d", ["stats", "^name", "^title", "mainRow", "stkRow"], ["^outDir", "projHint", "hdrBox", "^triangulation", "^quads", "^prims", "primSegRow", "^symmetry",
     "mirrorSideRow", "^cleanCorners", "cleanReachRow", "^condOut", "^texmapOut", "^useMain", "^digits"]]];
@@ -1909,7 +1918,7 @@ const NL_HELP = {
   "^minArea": ["Remove specks", "Remove specks under", "Drops spots smaller than this.", "Raise it when stray dots show up. Lower it when real dots vanish.", "specks"],
   "^edgeCut": ["Cut off edge contacts", "Cut off edge contacts under", "Trims an area that touches the edge of the picture only along shorter stretches than this.", "Use it for a glow, or a letter that runs off the print."],
   "^size": ["", "", "The size the picture is traced at.", "Raise it for very fine prints. It takes longer."],
-  "^textFonts": ["", "", "Reads the words and redraws each letter from a real font. It works on upright text in one colour; a word it can't match stays as traced. The first time downloads 15 MB.", "Use it when letters look rough.", "text"],
+  "^textFonts": ["", "", "Reads the words and redraws each letter from a real font. It works on upright text in one colour; a word it can't match stays as traced. The first time downloads 15 MB.", "Use it when letters look rough. If it misses a word, select its letters in Vectors, press Letters under Draw and type what they say.", "text"],
   "^name": ["", "", "The name of the saved file."],
   "^title": ["", "", "The first line of the file. LDraw programs show it."],
   "^stkFormed": ["", "", "Also saves a copy bent to the part's shape, where LEGO bends the sticker over it (c01)."],
@@ -1966,7 +1975,7 @@ const NL_TIPS = {
   "#heldWrite": "Write the plain part again so these faces can take a print", "#cutDraw": "Click along the part in 3D to cut it open; Enter finishes, Esc stops",
   "#vecMirrorLR": "Copy the left half to the right (Shift: round its own middle)", "#vecMirrorRL": "Copy the right half to the left (Shift: round its own middle)",
   "#vecFindMesh": "Select the lines that run along a bend in the part", "#vecMirrorPart": "Copy one selected print area to its twin on the part",
-  "#vecMirrorPrint": "Use the print on the selected side for both sides", "#vecColour": "Click an area to give it another colour (O)",
+  "#vecMirrorPrint": "Use the print on the selected side for both sides", "#vecColour": "Click an area to give it another colour (O)", "#vecText": "Type what the selected letters say, to redraw them from a font",
 };
 const nlScale = (split) => split ? (NL.tips ? "Width" : "Scale width") : NL.tips ? "Size" : "Scale";
 const nlRow = (id) => id[0] === "^" ? $(id.slice(1)).closest(".sl, label") : $(id);
@@ -2036,7 +2045,7 @@ const NL_FIXES = [
   ["Lines are wobbly, or corners are wrong", "Even out the outlines, and set what counts as a corner.", ["vecLock", "vecRestoreRow", "^smooth", "^corner"]],
   ["There are stray dots or bits", "Drop what is too small to be part of the print.", ["vecLock", "vecRestoreRow", "^minArea", "^edgeCut"]],
   ["The picture is blurry or blotchy", "Clean the picture before it is traced.", ["^denoise", "^upscale", "upOpts"]],
-  ["Letters look rough", "Redraw the words from a real font.", ["vecLock", "vecRestoreRow", "^textFonts", "textRow"]],
+  ["Letters look rough", "Redraw the words from a real font. If one is missed, select its letters in Vectors and press Letters.", ["vecLock", "vecRestoreRow", "^textFonts", "textRow", "wordsRow"]],
   ["The file has too many faces", "Use fewer points, and join faces where you can.", ["vecLock", "vecRestoreRow", "^tol", "stats", "^triangulation", "^quads", "^prims", "primSegRow", "^symmetry"]],
   ["Cracks or jagged lines in 3D", "Change how the print meets the part's own edges.", ["^cleanCorners", "cleanReachRow", "^digits"]],
 ];
@@ -2211,12 +2220,13 @@ const PLACE_FOR = (design, face) => ((S.parts.find((p) => p.design === design) |
 // vectors: the outlines edited by hand (texture px), or null while they are traced from the image.
 // lastVectors: the edits last discarded, so Restore edits can bring them back.
 // symFix: symmetry regions chosen by hand, [{x, y, mode: "keep" | "force"}] in texture px.
+// words: letters marked by hand to redraw from a font, [{text, box: [x0, y0, x1, y1], font}] in texture px.
 // Each printed face has its own colour count: a back with a collar needs fewer than a busy front.
 // unroll: {on, cuts} the print laid out again, one piece per area of the part (unroll.py), cuts drawn
 // on the part in 3D (LDraw points); vecAlt: the other layout's edits ({vectors, lastVectors, symFix}),
 // kept while this one is in use: switching back brings them back.
 const SIDE = () => ({ image: S.image, remap: S.remap, split: S.split, drop: S.drop, place: S.place, vectors: S.vectors,
-                      lastVectors: S.lastVectors, symFix: S.symFix, colors: +$("colors").value, colorsAuto: S.colorsAuto,
+                      lastVectors: S.lastVectors, symFix: S.symFix, ...((S.words || []).length ? { words: S.words } : {}), colors: +$("colors").value, colorsAuto: S.colorsAuto,
                       unroll: S.unroll, vecAlt: S.vecAlt });
 const FRESH = (image, place = NOPLACE()) => ({ image, remap: {}, split: [], drop: [], place, vectors: null, lastVectors: null, symFix: [],
                                                colorsAuto: true, unroll: null, vecAlt: null });
@@ -2225,7 +2235,7 @@ function loadSide(s) {
   S.image = s.image; if (none) showStage();  // the hint gives way to the part
   S.remap = s.remap || {}; S.split = s.split || []; S.drop = s.drop || [];
   S.place = s.place || NOPLACE(); S.vectors = s.vectors || null; S.lastVectors = s.lastVectors || null;
-  S.symFix = s.symFix || [];
+  S.symFix = s.symFix || []; S.words = s.words || [];
   S.unroll = s.unroll || null; S.vecAlt = s.vecAlt || null;
   S.remapLoaded = true;
   if ("colorsAuto" in s) {  // sides saved before the count was per side keep the part's (applySettings)
@@ -2587,9 +2597,9 @@ function viewSrc(set) {
 function setLayout(on) {
   if (on === unrollOn()) return;
   if (VE.draw || VE.xf || VE.bevel) { VE.draw = VE.xf = VE.bevel = null; }
-  const mine = { vectors: S.vectors, lastVectors: S.lastVectors, symFix: S.symFix || [] }, alt = S.vecAlt || {};
-  S.vectors = alt.vectors || null; S.lastVectors = alt.lastVectors || null; S.symFix = alt.symFix || [];
-  S.vecAlt = mine.vectors || mine.lastVectors || mine.symFix.length ? mine : null;
+  const mine = { vectors: S.vectors, lastVectors: S.lastVectors, symFix: S.symFix || [], words: S.words || [] }, alt = S.vecAlt || {};
+  S.vectors = alt.vectors || null; S.lastVectors = alt.lastVectors || null; S.symFix = alt.symFix || []; S.words = alt.words || [];
+  S.vecAlt = mine.vectors || mine.lastVectors || mine.symFix.length || mine.words.length ? mine : null;
   S.unroll = { cuts: [], ...(S.unroll || {}), on };
   delete S.unroll.auto;  // chosen by hand from here on
   if (!on) cutStop();
@@ -3001,7 +3011,7 @@ function upscaleShow(v) {
 }
 const optionsFrom = (s, side) => ({ colors: ("colorsAuto" in side ? side : s).colorsAuto ? 0 : +("colorsAuto" in side ? side : s).colors, denoise: !!s.denoise, upscale: upscaleOf(s.upscale), text: !!s.text, text_font: s.textFont || "", tol: tolOf(+s.tol),
   smooth: +s.smooth / 10, corner_angle: +s.corner, min_area: +s.minArea, edge_cut: +(s.edgeCut || 0), size: +s.size, quads: !!s.quads,
-  triangulation: s.triangulation || "fewest", prims: !!s.prims, prim_segments: { "0": "16/48" }[s.primSeg] || s.primSeg || "16/48", symmetry: !!s.symmetry, ...(s.symmetry && side.symFix && side.symFix.length ? { sym_fix: side.symFix } : {}), remap: side.remap || {}, split: migrateSplit(side), drop: side.drop || [],
+  triangulation: s.triangulation || "fewest", prims: !!s.prims, prim_segments: { "0": "16/48" }[s.primSeg] || s.primSeg || "16/48", symmetry: !!s.symmetry, ...(s.symmetry && side.symFix && side.symFix.length ? { sym_fix: side.symFix } : {}), ...(!s.symmetry && !side.vectors && (side.words || []).length ? { words: side.words } : {}), remap: side.remap || {}, split: migrateSplit(side), drop: side.drop || [],
   ...placeOpts(side.place || NOPLACE()) });  // unrolled too: the server puts it in the unrolled print
 function options() { return optionsFrom(formSettings(), SIDE()); }
 const placeOpts = (pl) => ({ offset_x: pl.x, offset_y: pl.y, scale: pl.s, scale_y: pl.sy ?? null, fill_frame: !!pl.fill, edge_fill: pl.edge || "neighbour" });
@@ -3079,7 +3089,8 @@ $("textFonts").addEventListener("input", () => { showTextRow(); schedule(0); });
 $("textFont").addEventListener("input", () => schedule(0));
 const showTextRow = () => {
   $("textRow").style.display = $("textFonts").checked ? "block" : "none";
-  $("textHint").textContent = $("symmetry").checked ? "Not with Symmetric: the text is traced as usual." : "";
+  $("textHint").textContent = $("symmetry").checked ? "Not with Symmetric: the text is traced as usual." : "A word is missed? Select its letters in Vectors, then press Letters.";
+  wordsShow();
 };
 $("symmetry").addEventListener("input", showTextRow);
 // The installed fonts to pick from, as the server found them; the choice stays even before they're known.
@@ -3549,9 +3560,10 @@ function renderStats() {
   }
   if (s.fallback_regions) rows.push(["Simplified less", `${s.fallback_regions} regions`]);
   const tx = S.data.text;
-  if (tx) rows.push(["Text", !tx.words.length ? "No text found" : tx.words.map((w) => w.skipped
+  if (tx) rows.push(["Text", !tx.words.length ? "No text found. To set a word yourself, select its letters in Vectors and press Letters." : tx.words.map((w) => w.skipped
     ? `<span class="bad">${esc(w.text || "Recognition")}</span>: ${esc(w.skipped)}${w.text ? ", traced as usual" : ""}`
     : `<b>${esc(w.text)}</b> in ${esc(w.font)}, ${Math.round(w.fit * 100)} % match`).join("<br>")]);
+  wordsShow();
   $("stats").innerHTML = rows.map(([k, v]) => `<span class="muted">${k}</span><span>${v}</span>`).join("");
   if ($("symFixReset")) $("symFixReset").onclick = () => { S.symFix = []; saveItemSoon(); schedule(0); };
 }
@@ -6250,6 +6262,7 @@ const VTOOLS = [
   ["vecMirrorLR", null, "Mirror ⇢", (c) => c.lines > 0],
   ["vecMirrorRL", null, "Mirror ⇠", (c) => c.lines > 0],
   ["vecMirrorPart", null, "Mirror on part ⇄", (c) => c.lines > 1 && $("vecMirrorPart").style.display !== "none"],
+  ["vecText", null, "Letters…", (c) => (c.n > 1 || c.lines > 0) && !S.vectors && !$("symmetry").checked],
   ["vecColour", "colour", "Colour", () => true],
 ];
 const VENDS = [
@@ -6311,6 +6324,65 @@ $("vecBar").addEventListener("click", (e) => {
   else if (i < 0) VENDS[-1 - i][3]();
   else if (VTOOLS[i][0]) $(VTOOLS[i][0]).dispatchEvent(new MouseEvent("click", { shiftKey: e.shiftKey }));  // Shift-Mirror
   else VTOOLS[i][4]();
+});
+// Letters: the selected letters, and what they say, for the server to redraw from a font (text.py). A
+// setting, not an edit: the outlines stay traced. S.words has them, listed under Text as font letters.
+const WORD = { box: null, at: -1, font: "" };
+function wordBox() {
+  const pts = [...[...VE.lines].flatMap((ci) => VE.vec.chains[ci].pts), ...vecPicks().map((s) => VE.vec.chains[s.ci].pts[s.k])];
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  return pts.length > 1 ? [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)].map((v) => +v.toFixed(2)) : null;
+}
+async function wordFonts(want) {
+  const f = await fetch("/api/fonts").then((r) => r.json()).catch(() => ({ fonts: [], more: [] })), all = [...f.fonts, ...f.more];
+  const opts = (ns) => ns.map((n) => `<option>${esc(n)}</option>`).join(""), sel = $("wordFont"), now = sel.dataset.want ?? want;
+  sel.innerHTML = '<option value="">Auto: best fit</option>' + `<optgroup label="Tried by Auto">${opts(!now || all.includes(now) ? f.fonts : [...f.fonts, now])}</optgroup>`
+    + (f.more.length ? `<optgroup label="All installed fonts">${opts(f.more)}</optgroup>` : "");
+  sel.value = now; delete sel.dataset.want;
+}
+function wordAsk(at = -1) {
+  const err = (m) => { $("err").textContent = m; };
+  if (S.vectors) return err("The outlines were edited by hand, so the letters can't be redrawn. Discard the edits first.");
+  if ($("symmetry").checked) return err("Not with Symmetric. Turn it off to redraw letters from a font.");
+  const old = S.words && S.words[at];
+  WORD.box = old ? old.box : wordBox(); WORD.at = at;
+  if (!WORD.box) return err("Select the letters first: drag a box round them.");
+  err("");
+  const font = old ? old.font || "" : WORD.font || $("textFont").value;
+  $("wordText").value = old ? old.text : ""; $("wordYes").disabled = !old;
+  $("wordFont").dataset.want = font; wordFonts(font);
+  $("wordDlg").showModal(); $("wordText").focus(); $("wordText").select();
+}
+$("wordText").addEventListener("input", () => { $("wordYes").disabled = !$("wordText").value.trim(); });
+$("wordText").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("wordYes").click(); } });
+$("wordFont").addEventListener("change", () => { delete $("wordFont").dataset.want; });
+$("wordNo").onclick = () => $("wordDlg").close();
+$("wordYes").onclick = () => {
+  const [x0, y0, x1, y1] = WORD.box, font = $("wordFont").dataset.want ?? $("wordFont").value;
+  const w = { text: $("wordText").value.trim(), box: WORD.box, font };
+  // the same letters again: the new word stands in for the old one
+  const over = (b) => { const x = (b[0] + b[2]) / 2, y = (b[1] + b[3]) / 2; return x > x0 && x < x1 && y > y0 && y < y1; };
+  if (WORD.at < 0) WORD.font = font;
+  wordsSet([...(S.words || []).filter((o, i) => i !== WORD.at && !over(o.box)), w]);
+  $("wordDlg").close();
+  if (WORD.at < 0) clearVecSelection();
+};
+function wordsSet(words) {
+  S.words = words;
+  if (S.sides[S.side]) S.sides[S.side] = SIDE();
+  wordsShow(); saveItemSoon(); schedule(0);
+}
+function wordsShow() {
+  const words = S.words || [], off = !!S.vectors || $("symmetry").checked, got = S.data && S.data.text ? S.data.text.words.filter((w) => w.marked) : [];
+  $("wordsRow").style.display = words.length ? "" : "none";
+  $("wordList").innerHTML = words.map((w, i) => {
+    const g = got.find((x) => x.text === w.text), note = off ? "not used now" : !g ? "" : g.skipped ? g.skipped : `${g.font}, ${Math.round(g.fit * 100)} % match`;
+    return `<div style="display:flex;gap:6px;align-items:center;margin-top:4px"><button type="button" class="linkish" data-w="${i}" title="Change the text or the font" style="min-width:0;overflow-wrap:anywhere;text-align:left">${esc(w.text)}</button><span class="${!off && g && g.skipped ? "bad" : "muted"}" style="flex:1">${esc(note)}</span><button type="button" class="small" data-x="${i}" title="Trace these letters again" aria-label="Remove ${esc(w.text)}">×</button></div>`;
+  }).join("");
+}
+$("wordList").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.x) wordsSet(S.words.filter((_, i) => i !== +b.dataset.x)); else wordAsk(+b.dataset.w);
 });
 // The edit becomes the part's outlines: stored with its settings, faces rebuilt from them.
 // Edits change VE.vec only, so S.vectors is still what came before: that goes on the undo stack.
@@ -6380,6 +6452,7 @@ $("vecAlignLine").onclick = () => alignSelected("line");
 $("vecDraw").onclick = () => drawStart();
 $("vecConnect").onclick = () => cutSelected(true);
 $("vecCut").onclick = () => cutSelected();
+$("vecText").onclick = () => wordAsk();
 $("vecCircle").onclick = () => loopTool("Circle", circleOnPart);
 $("vecRect").onclick = () => rectangleSelected();
 $("vecGrab").onclick = () => xfStart("grab");
@@ -10852,7 +10925,8 @@ function collectSettings() {
                        projection: $("projection").value, bothSides: $("bothSides").checked });
   } else Object.assign(s, { image: S.image, remap: { ...S.remap }, split: [...S.split], drop: [...S.drop],
                             place: { ...S.place }, vectors: S.vectors, lastVectors: S.lastVectors,
-                            ...(S.symFix && S.symFix.length ? { symFix: S.symFix.map((f) => ({ ...f })) } : {}) });
+                            ...(S.symFix && S.symFix.length ? { symFix: S.symFix.map((f) => ({ ...f })) } : {}),
+                            ...((S.words || []).length ? { words: S.words.map((w) => ({ ...w })) } : {}) });
   return s;
 }
 // Settings saved before Colours became an exact count have no `split`: their `keep`
@@ -10909,7 +10983,7 @@ function applySettings(s) {
   } else {
     loadSide({ image: s.image || S.image, remap: { ...(s.remap || {}) },
                split: migrateSplit(s), drop: [...(s.drop || [])], place: s.place ? { ...s.place } : null,
-               vectors: s.vectors || null, lastVectors: s.lastVectors || null, symFix: s.symFix || [] });
+               vectors: s.vectors || null, lastVectors: s.lastVectors || null, symFix: s.symFix || [], words: s.words || [] });
   }
   showPlace(); renderSplit(); onPart(false);
   document.querySelectorAll(".tex").forEach((d) => d.classList.toggle("sel", d.dataset.name === S.image));

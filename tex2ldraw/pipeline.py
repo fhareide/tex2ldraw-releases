@@ -59,6 +59,7 @@ class Options:
     sym_min: float = 0.8               # ... a region is forced symmetric when this share of it has a mirror counterpart
     sym_fix: list = field(default_factory=list)  # ... regions chosen by hand: (x, y, "keep" or "force"), working px
     text: bool = False                 # recognised words redrawn from font outlines (text.py); not with symmetry
+    words: list = field(default_factory=list)    # ... words marked by hand: (text, (x0, y0, x1, y1) working px, font or "")
     text_font: str = ""                # ... in this text.FONTS name; "" = whichever installed one fits best
 
     def placement(self) -> tuple[float, float, float, float]:
@@ -490,7 +491,8 @@ def build_mesh(q: Quantized, opt: Options, colors: dict[int, LDColor], surface: 
         frame = (int(round((frame[0] - P.t[0]) / P.k[0])),) + frame[1:]
     mirror_match = symmetry_mod.detect(codes, frame[0], search=0)[0] if frame and 0 < frame[0] < codes.shape[1] else None
     params = _params(q, opt)
-    words = text_mod.find_words(q.work_rgb, codes, params.tol, opt.text_font) if opt.text else []
+    words = text_mod.find_words(text_mod.on_ground(q.work_rgb, q.source_alpha), codes, params.tol, opt.text_font,
+                                marked=opt.words, read=opt.text) if opt.text or opt.words else []
     lettered = any(w.letters for w in words)
     if lettered:  # traced without the words' ink; their glyphs go on top after (text.overlay)
         codes = text_mod.erase(codes, words)
