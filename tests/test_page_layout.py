@@ -98,3 +98,15 @@ def test_every_edit_by_hand_passes_the_notice():
     # besides that one, only undo, Discard edits and Restore edits set the outlines
     calls = re.findall(r"(?<!function )\bsetVectors\((.*)\);", page)
     assert sorted(calls) == ["JSON.parse(from.pop())", "S.lastVectors", "VE.vec", "null"]
+
+
+def test_nothing_in_a_group_is_hidden_away():
+    with open(PAGE, encoding="utf-8") as f:
+        page = f.read()
+    sets = page[page.index("const NL_SETS = ["):page.index("const NL_COUNT")]
+    outline = sets[sets.index('["outline"'):sets.index('["touch"')]
+    # what an edit by hand locks is where the lock is told of
+    locked = re.findall(r'"(\w+)"', re.search(r"const TRACING = \[(.*?)\];", page).group(1))
+    rows = {"primSeg": "primSegRow"}
+    assert [i for i in locked if i != "vecReset" and f'"^{i}"' not in outline and f'"{rows.get(i)}"' not in outline] == []
+    assert "More settings" not in page

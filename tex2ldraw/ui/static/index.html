@@ -769,6 +769,8 @@ body.nl #nlGroups { display: block; flex: 1 0 auto; } body.nl #nlFoot { display:
 #nlGroups :is(.open, .pinned) .np { display: block; } #nlGroups .pinned .np { color: var(--accent); } #nlGroups .pinned .np svg { fill: currentColor; } #nlGroups .np:hover { background: var(--accent-weak); }
 #nlGroups .nb { display: none; padding: 2px 14px 12px; } #nlGroups .open .nb { display: block; }
 #nlGroups details.nm { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 6px; } #nlGroups details.nm > summary { cursor: pointer; color: var(--accent); padding: 3px 0 5px; }
+#nlGroups .nx > h3 { margin: 12px 0 6px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12px; font-weight: 600; color: var(--muted); }
+#nlGroups .nx.first > h3 { margin-top: 0; padding-top: 0; border: 0; }
 #nlGroups .nr { margin-top: 10px; }
 /* the list of problems, and one problem's settings: the groups' rows for it, without the groups round them */
 #nlFix, #nlByHand { display: none; } body.nl #nlFix { display: block; flex: none; } body.nl #nlByHand { display: block; flex: 1 0 auto; padding: 0 14px 14px; color: var(--muted); font-size: 12px; }
@@ -776,7 +778,7 @@ body.nl #nlGroups { display: block; flex: 1 0 auto; } body.nl #nlFoot { display:
 #nlFix .ls button::after { content: "›"; float: right; color: var(--muted); } #nlFix h3 { margin: 12px 14px 8px; font-size: 14px; } #nlFix p { margin: 0 14px 6px; font-size: 12px; color: var(--muted); }
 #nlByHand .link { padding: 0; border: 0; background: none; color: var(--accent); font-size: 12px; } #nlByHand .link:hover { text-decoration: underline; }
 body.nl #nlGroups.off { display: none; } body.nl #nlFix:has(.ls) { flex: 1 0 auto; } body.nl #nlGroups.fixing { display: flex; flex-direction: column; flex: none; } #nlGroups.fixing [data-s=part] { order: 1; }
-#nlGroups.fixing :is(section:not(.fix), .nh, .nr, summary:not(#hdrBox summary)), #nlGroups.fixing :is([id^="ns-"], [id^="nm-"]) > :not(.fix) { display: none !important; }
+#nlGroups.fixing :is(section:not(.fix), .nh, .nr, .nx > h3, summary:not(#hdrBox summary)), #nlGroups.fixing [id^="nx-"] > :not(.fix) { display: none !important; }
 #nlGroups.fixing section { border: 0; } #nlGroups.fixing .nb { display: block; padding: 0 14px 4px; } #nlGroups.fixing details.nm { margin: 0; border: 0; padding: 0; }
 /* the ? beside a setting, and its help under it */
 .nlq { flex: none; position: relative; width: 16px; height: 16px; margin: 0 auto 0 6px; padding: 0; display: inline-grid; place-items: center; border-radius: 50%; font-size: 10.5px; font-weight: 600; line-height: 1; color: var(--muted); background: none; vertical-align: 1px; }
@@ -1778,26 +1780,35 @@ $("nlShades").onchange = (e) => {
 $("nlStrip").innerHTML = NL_GROUPS.map(([id, short, name, d, tools]) => `<button type="button" data-g="${id}" title="${name}"${tools.length > 1 ? ' aria-expanded="false" aria-controls="nlTools"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>${short}</button>`).join("");
 $("nlTools").innerHTML = NL_GROUPS.map(([id, , name]) => `<div class="grp" id="nlg-${id}" role="group" aria-label="${name}"><b>${name}</b></div>`).join("");
 for (const [id, , , , tools] of NL_GROUPS) NL_PLACES["nlg-" + id] = tools;
-// The print's settings: [group, name, where its Next takes the view, shown first, under More settings]. "^id": the row the control is in
+// The print's settings: [group, name, where its Next takes the view, its parts: [heading ("" for none), rows]]. "^id": the row the control is in
 const NL_SETS = [
-  ["part", "Part", "overlay", ["part", "rbPartBtn", "headTypeRow", "fitRow", "heldRow", "customPart", "ownStkRow", "sideRow"], ["^projection", "mappingHint", "unrollRow"]],
-  ["place", "Placement", "overlay", ["placeLock", "placeRow", "^scale", "scaleYRow", "scaleHint"], ["^scaleSplit", "placeFillRow", "placeEdgeRow"]],
-  ["colour", "Colours", "side", ["^colors", "dropRow", "keepMsg", "nlColRow", "clusters", "colHint"], ["splitRow", "^denoise", "^upscale", "upOpts"]],
-  ["outline", "Outlines", "result", ["vecLock", "vecRestoreRow", "^tol", "^smooth", "^corner", "^minArea"], ["^edgeCut", "^size", "^textFonts", "textRow", "wordsRow"]],
-  ["touch", "Touch up", "vectors", [], []],
-  ["file", "File", "3d", ["stats", "^name", "^title", "mainRow", "stkRow"], ["^outDir", "projHint", "hdrBox", "^triangulation", "^quads", "^prims", "primSegRow", "^symmetry",
-    "mirrorSideRow", "^cleanCorners", "cleanReachRow", "^condOut", "^texmapOut", "^useMain", "^digits"]]];
+  ["part", "Part", "overlay", [["", ["part", "rbPartBtn", "headTypeRow", "fitRow", "heldRow", "customPart", "ownStkRow", "sideRow"]],
+    ["How the print lies on it", ["^projection", "mappingHint", "unrollRow"]]]],
+  ["place", "Placement", "overlay", [["", ["placeLock", "placeRow", "^scale", "scaleYRow", "scaleHint", "^scaleSplit"]],
+    ["Space at the edge", ["placeFillRow", "placeEdgeRow"]]]],
+  ["colour", "Colours", "side", [["", ["^colors", "dropRow", "keepMsg", "nlColRow", "clusters", "colHint", "splitRow"]],
+    ["Clean the picture", ["^denoise", "^upscale", "upOpts"]]]],
+  ["outline", "Outlines", "result", [["", ["vecLock", "vecRestoreRow"]],
+    ["Tracing", ["^tol", "^smooth", "^corner", "^minArea", "^edgeCut", "^size"]],
+    ["Shapes and symmetry", ["^prims", "primSegRow", "^symmetry", "mirrorSideRow"]],
+    ["Letters", ["^textFonts", "textRow", "wordsRow"]]]],
+  ["touch", "Touch up", "vectors", []],
+  ["file", "File", "3d", [["", ["stats"]],
+    ["Name and folder", ["^name", "^title", "^outDir", "projHint", "hdrBox"]],
+    ["Sticker", ["stkRow"]],
+    ["Faces", ["^triangulation", "^quads", "^useMain", "mainRow", "^texmapOut", "^digits"]],
+    ["Lines and edges", ["^cleanCorners", "cleanReachRow", "^condOut"]]]]];
 // The settings that count as changed when they are not as the app starts, and Reset puts back
-const NL_COUNT = { part: ["bothSides", "projection"], colour: ["denoise", "upscale"], outline: ["tol", "smooth", "corner", "minArea", "edgeCut", "size", "textFonts"],
-  file: ["triangulation", "quads", "prims", "symmetry", "mirrorSide", "cleanCorners", "cleanReach", "condOut", "texmapOut", "useMain"] };
+const NL_COUNT = { part: ["bothSides", "projection"], colour: ["denoise", "upscale"], outline: ["tol", "smooth", "corner", "minArea", "edgeCut", "size", "prims", "symmetry", "mirrorSide", "textFonts"],
+  file: ["triangulation", "quads", "cleanCorners", "cleanReach", "condOut", "texmapOut", "useMain"] };
 const nlVal = (id) => $(id).type === "checkbox" ? $(id).checked : $(id).value;
-$("nlGroups").innerHTML = NL_SETS.map(([g, name], i) => `<section data-s="${g}"><div class="nh"><button type="button" class="nt" aria-expanded="false" aria-controls="nb-${g}"><span class="no">${i + 1}</span><span class="nn">${name}</span><span class="ns"></span><span class="nc"></span></button>`
+$("nlGroups").innerHTML = NL_SETS.map(([g, name, , parts], i) => `<section data-s="${g}"><div class="nh"><button type="button" class="nt" aria-expanded="false" aria-controls="nb-${g}"><span class="no">${i + 1}</span><span class="nn">${name}</span><span class="ns"></span><span class="nc"></span></button>`
   + `<button type="button" class="np" aria-pressed="false" aria-label="Keep ${name} open" title="Keep this group open when another one opens"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 6 3 3v2H7v-2l3-3zM12 15v5"/></svg></button></div>`
   + `<div class="nb" id="nb-${g}">` + (g === "touch" ? `<div class="hint">Optional: fix by hand what the settings can't. Skip it if the print already looks right.</div><div class="hint" id="nlTouch"></div><button type="button" class="small" id="nlTools2" style="margin-top:6px">Show the tools</button><details class="nm" id="nlToolHelp"><summary>What each tool does</summary><div></div></details>` : "")
-  + `<div id="ns-${g}"></div><details class="nm nmm"><summary>More settings<span class="mc"></span></summary><div id="nm-${g}"></div></details>`
+  + parts.map(([head], k) => `<div class="nx">${head ? `<h3>${head}</h3>` : ""}<div id="nx-${g}-${k}"></div></div>`).join("")
   + `<div class="nf"><button type="button" class="small nr" title="Put this group's settings back as the app has them">Reset</button></div></div></section>`).join("");
 NL_PLACES.nlFoot = ["saved", "saveRow"];
-for (const [g, , , first, more] of NL_SETS) { NL_PLACES["ns-" + g] = first; NL_PLACES["nm-" + g] = more; }
+for (const [g, , , parts] of NL_SETS) parts.forEach(([, rows], k) => { NL_PLACES[`nx-${g}-${k}`] = rows; });
 NL.start = Object.fromEntries(Object.values(NL_COUNT).flat().map((id) => [id, nlVal(id)]));
 const nlSec = (g) => $("nlGroups").querySelector(`[data-s="${g}"]`);
 // Open a group; the others close, unless they are pinned
@@ -1843,15 +1854,17 @@ function nlSum() {
     colour: nlChanged("colour").length + (S.colorsAuto ? 0 : 1) + Object.keys(S.remap || {}).length + (S.split || []).length + (S.drop || []).length };
   const opt = $("part").selectedOptions[0], sum = { part: opt ? opt.textContent : "", place: `${+$("scale").value}%`, colour: `${$("colors").value} colours`, outline: `Detail ${$("tol").value}%`,
     touch: S.vectors ? "Edited" : "No edits", file: $("name").value };
-  for (const [g, , , , more] of NL_SETS) {
-    const el = nlSec(g), locked = !!S.vectors && (g === "outline" || g === "place" && placeLocked()), box = $("nm-" + g);
+  for (const [g] of NL_SETS) {
+    const el = nlSec(g), locked = !!S.vectors && (g === "outline" || g === "place" && placeLocked());
     put(el.querySelector(".ns"), some ? sum[g] : ""); el.querySelector(".ns").title = some ? sum[g] : "";
     put(el.querySelector(".nc"), locked ? "Locked" : some && n[g] ? `${n[g]} changed` : "");
     el.querySelector(".nr").style.display = n[g] && !locked && some ? "" : "none";
-    const inMore = nlChanged(g).filter((id) => box.contains($(id))).length;
-    put(el.querySelector(".mc"), inMore ? ` (${inMore} changed)` : "");
-    // a side's own rows go with the row they are from; More settings goes when it holds nothing
-    el.querySelector(".nmm").style.display = more.length && [...box.children].some((x) => x.style.display !== "none") && !(g === "part" && $("sideRow").style.display === "none") ? "" : "none";
+    // a heading goes when nothing under it shows; a side's own rows go with the row they are from
+    let first = true;
+    [...el.querySelectorAll(".nx")].forEach((x, k) => {
+      x.style.display = [...x.lastElementChild.children].some((row) => row.style.display !== "none") && !(g === "part" && k && $("sideRow").style.display === "none") ? "" : "none";
+      if (!x.style.display) { x.classList.toggle("first", first); first = false; }
+    });
   }
   $("nlFix").style.display = some ? "" : "none";
   const tools = document.body.classList.contains("editing");
@@ -2052,10 +2065,8 @@ const NL_FIXES = [
 // null: the groups, "list": what can be wrong, a number: that problem's settings. They stay in their groups; the rest is hidden
 function nlFix(at) {
   if (at === NL.fix) return;
-  const box = $("nlFix"), all = $("nlGroups"), more = [...all.querySelectorAll(".nmm")], one = typeof at === "number" ? NL_FIXES[at] : null;
+  const box = $("nlFix"), all = $("nlGroups"), one = typeof at === "number" ? NL_FIXES[at] : null;
   nlAsk(null); NL.fix = at;
-  if (one && !NL.fixMore) { NL.fixMore = more.map((d) => d.open); for (const d of more) d.open = true; }
-  if (!one && NL.fixMore) { more.forEach((d, i) => { d.open = NL.fixMore[i]; }); NL.fixMore = null; }
   for (const el of all.querySelectorAll(".fix")) el.classList.remove("fix");
   if (one) for (const id of one[2]) { const el = nlRow(id); el.classList.add("fix"); el.closest("section").classList.add("fix"); }
   all.classList.toggle("fixing", !!one); all.classList.toggle("off", at === "list");
