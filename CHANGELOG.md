@@ -4,7 +4,9 @@ Each release's section is its release note: the release workflow puts the sectio
 for the version in `pyproject.toml` on the Releases page, and stops when there is none. Write it for the people
 downloading the app.
 
-## Unreleased
+## 0.37.2
+
+The settings of the new layout for Prints are easier to find.
 
 - The new layout for Prints: disc and ring primitives and **Symmetric** are under **Outlines**, no longer under File, and **More settings** is gone. Every setting of a group shows when the group is open, the rarer ones further down under headings such as *Letters* and *Faces*.
 
