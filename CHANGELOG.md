@@ -6,14 +6,9 @@ downloading the app.
 
 ## 0.37.2
 
-The settings of the new layout for Prints are easier to find.
+Letters redrawn from a font, also where the app does not find the text itself, and settings that are easier to find in the new layout for Prints. There is no 0.37.1.
 
 - The new layout for Prints: disc and ring primitives and **Symmetric** are under **Outlines**, no longer under File, and **More settings** is gone. Every setting of a group shows when the group is open, the rarer ones further down under headings such as *Letters* and *Faces*.
-
-## 0.37.1
-
-Letters redrawn from a font, also where the app does not find the text itself.
-
 - New: **Letters…** redraws letters from a font where **Text as font letters** misses them. In Vectors, drag a box round one line of letters, press **Letters…** (under **Draw** in the new layout), type what they say and pick the font. The words you typed are listed under **Text as font letters**, where you can change or remove them. It works on upright letters in one colour. Not with **Symmetric**, nor on outlines you have edited by hand; do the letters first.
 - Fixed: **Text as font letters** said **No text found** on prints with letters on a transparent background, as PIZZA on the tile 3068bpr0019. The letters were read against the hidden colour under the transparent part, which is often their own.
 
